@@ -1,0 +1,14 @@
+# Nsight reports are large and can be regenerated: commit only the CSV summaries
+*.nsys-rep
+*.qdrep
+*.ncu-rep
+*.sqlite
+*.log
+
+# Throwaway outputs of profiling runs (checkpoints, audit and results CSVs)
+runs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
