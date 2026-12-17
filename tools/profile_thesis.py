@@ -137,14 +137,29 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--capture-epoch", type=int, default=0,
                     help="epoch to record with cudaProfilerStart/Stop (0 = off)")
-    ap.add_argument("--amp", choices=["none", "fp16"], default="none",
-                    help="fp16: autocast + GradScaler. The thesis default is FP32.")
+    ap.add_argument("--amp", choices=["none", "fp16", "bf16"], default="none",
+                    help="fp16: autocast + GradScaler; bf16: autocast only "
+                         "(needs Ampere or newer). The thesis default is FP32.")
+    ap.add_argument("--tf32", choices=["default", "on", "off"], default="default",
+                    help="TF32 for FP32 matmuls and convolutions (Ampere+ only). "
+                         "default = PyTorch's defaults (matmul off, cuDNN on), "
+                         "as in the thesis runs")
     ap.add_argument("trainer_args", nargs=argparse.REMAINDER,
                     help="arguments for train_baseline.py, after --")
     args = ap.parse_args()
     trainer_args = [a for a in args.trainer_args if a != "--"]
 
-    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  torch={torch.__version__}", flush=True)
+    # TF32: on Ampere and newer, Tensor Cores can run FP32 matmuls and
+    # convolutions with a 10-bit mantissa (like FP16) but FP32's range.
+    # PyTorch's defaults: off for matmuls, on for cuDNN convolutions.
+    # "default" leaves them as they are; "on"/"off" sets both. No effect on
+    # GPUs older than Ampere (the GTX 1660 has no TF32).
+    if args.tf32 != "default":
+        torch.backends.cuda.matmul.allow_tf32 = args.tf32 == "on"
+        torch.backends.cudnn.allow_tf32 = args.tf32 == "on"
+    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  "
+          f"tf32_matmul={torch.backends.cuda.matmul.allow_tf32}  "
+          f"tf32_cudnn={torch.backends.cudnn.allow_tf32}  torch={torch.__version__}", flush=True)
 
     tb = load_train_baseline()
     from src.training import trainer  # same module object train_baseline uses
@@ -241,13 +256,13 @@ def main() -> None:
             print(f"[profile] capture started at epoch {epoch['n']}", flush=True)
         return f"train_epoch {epoch['n']}"
 
-    # 5b. Optional mixed precision (--amp fp16). Replaces trainer.train_epoch
+    # 5b. Optional mixed precision (--amp fp16/bf16). Replaces trainer.train_epoch
     #     with a copy that runs forward + loss under autocast and uses a
     #     GradScaler for backward and the optimizer step. Evaluation also runs
     #     under autocast. Without --amp nothing here is used, so the FP32 path
     #     is the thesis code unchanged.
     if args.amp != "none":
-        install_amp(trainer, epoch, torch.float16)
+        install_amp(trainer, epoch, torch.float16 if args.amp == "fp16" else torch.bfloat16)
 
     wrap("train_epoch", epoch_label)
     wrap("voted_evaluate",
