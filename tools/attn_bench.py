@@ -5,7 +5,8 @@ Exact shapes of one training step at batch 64, FP32, attention dropout 0.25:
   temporal  1,472 sequences of 86 tokens, learnable [4, 86, 86] bias
 
 Implementations: sdpa (PyTorch's choice), sdpa:<BACKEND> (forced), math,
-math+compile. Max error is against the math path in float64, dropout off.
+math+compile, triton (triton_short_attn.py). Max error is against the math
+path in float64, dropout off.
 
   cd ~/projects/eeg-mi-thesis-code
   uv run python ~/projects/thesis-acceleration/tools/attn_bench.py
@@ -53,6 +54,8 @@ def build_impls():
         impls[f"sdpa:{name.replace('_ATTENTION', '')}"] = forced
     impls["math"] = math_attention
     impls["math+compile"] = torch.compile(math_attention, dynamic=False)
+    from triton_short_attn import triton_attention
+    impls["triton"] = triton_attention
     return impls
 
 

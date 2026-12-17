@@ -3,8 +3,10 @@
 Replaces _BiasedMHA.forward (src/models/fst_transformer_v2.py) with a copy
 that calls the selected attention function. Modes:
 
-  sdpa  F.scaled_dot_product_attention, as in the thesis code
-  math  matmul -> softmax -> dropout -> matmul, written out
+  sdpa            F.scaled_dot_product_attention, as in the thesis code
+  math            matmul -> softmax -> dropout -> matmul, written out
+  triton-spatial  Triton kernel (triton_short_attn.py) for the spatial
+                  attention (no bias); temporal attention stays on sdpa
 
 Both compute softmax(q k^T / sqrt(d) + bias), dropout, @ v; only the kernels
 and the dropout random numbers differ.
@@ -16,7 +18,7 @@ import math
 import torch
 import torch.nn.functional as F
 
-MODES = ("sdpa", "math")
+MODES = ("sdpa", "math", "triton-spatial")
 
 
 def math_attention(q, k, v, bias=None, dropout_p: float = 0.0):
@@ -42,7 +44,15 @@ def install(mode: str) -> None:
         return
     from src.models import fst_transformer_v2 as fst
 
-    attention = math_attention
+    if mode == "math":
+        attention = math_attention
+    else:
+        from triton_short_attn import triton_attention
+
+        def attention(q, k, v, bias, dropout_p):
+            # Spatial attention is the call without a bias.
+            fn = triton_attention if bias is None else sdpa_attention
+            return fn(q, k, v, bias, dropout_p=dropout_p)
 
     def forward(self, x, bias=None, values=None):
         # Copy of _BiasedMHA.forward; only the attention call differs.

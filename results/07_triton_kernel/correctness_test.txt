@@ -1,0 +1,5 @@
+L=23 bias=False  max abs err out/dq/dk/dv: 2.4e-07 4.8e-07 4.8e-07 4.8e-07
+  dropout grad check: autograd -0.0387  finite diff -0.0386
+L=86 bias=True  max abs err out/dq/dk/dv/dbias: 7.2e-07 8.3e-07 1.1e-06 5.4e-07 8.3e-07
+  dropout grad check: autograd 0.1267  finite diff 0.1268
+PASS (worst 1.1e-06)
