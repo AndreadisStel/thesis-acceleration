@@ -7,6 +7,7 @@ Each experiment changes one thing and has its own write-up: the prediction writt
 | 1 | FP32 baseline profile (Nsight Systems) | [01_fp32_baseline.md](01_fp32_baseline.md) |
 | 2 | FP16 autocast on the GTX 1660 | [02_fp16.md](02_fp16.md) |
 | 3 | Number formats on an A100 | [03_a100_precision.md](03_a100_precision.md) |
+| 4 | `torch.compile` on the GTX 1660 | [04_compile.md](04_compile.md) |
 
 ## Setup used everywhere unless stated
 

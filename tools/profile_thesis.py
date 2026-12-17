@@ -8,7 +8,7 @@ Run from the thesis repo root, so its relative paths resolve:
 
   cd ~/projects/eeg-mi-thesis-code
   uv run python ~/projects/thesis-acceleration/tools/profile_thesis.py \
-      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] -- \
+      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] -- \
       --config configs/loso/fst_lap_band_sfirst.yaml --loso-fold 1 \
       --batch-size 64 --epochs 2 --tracking none
 
@@ -117,6 +117,8 @@ def main() -> None:
     ap.add_argument("--tf32", choices=["default", "on", "off"], default="default",
                     help="TF32 for matmuls and cuDNN convolutions (Ampere+); "
                          "default keeps PyTorch's defaults, as in the thesis runs")
+    ap.add_argument("--compile", choices=["none", "default", "max-autotune"], default="none",
+                    help="torch.compile the model's forward")
     ap.add_argument("trainer_args", nargs=argparse.REMAINDER,
                     help="arguments for train_baseline.py, after --")
     args = ap.parse_args()
@@ -125,7 +127,7 @@ def main() -> None:
     if args.tf32 != "default":
         torch.backends.cuda.matmul.allow_tf32 = args.tf32 == "on"
         torch.backends.cudnn.allow_tf32 = args.tf32 == "on"
-    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  "
+    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  compile={args.compile}  "
           f"tf32_matmul={torch.backends.cuda.matmul.allow_tf32}  "
           f"tf32_cudnn={torch.backends.cudnn.allow_tf32}  torch={torch.__version__}", flush=True)
 
@@ -227,6 +229,10 @@ def main() -> None:
 
     def run_training_with_hooks(train_ds, val_ds, test_ds, model, *a, **kw):
         add_forward_ranges(model)
+        if args.compile != "none":
+            # Forward only: keeps state_dict keys and the NVTX hooks outside the graph.
+            model.forward = torch.compile(model.forward, mode=args.compile, dynamic=False)
+            print(f"[profile] torch.compile mode={args.compile} dynamic=False", flush=True)
         torch.cuda.reset_peak_memory_stats()
         return original_run_training(train_ds, val_ds, test_ds, model, *a, **kw)
 
