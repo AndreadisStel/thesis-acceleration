@@ -8,7 +8,7 @@ Run from the thesis repo root, so its relative paths resolve:
 
   cd ~/projects/eeg-mi-thesis-code
   uv run python ~/projects/thesis-acceleration/tools/profile_thesis.py \
-      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] -- \
+      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] [--attn math] -- \
       --config configs/loso/fst_lap_band_sfirst.yaml --loso-fold 1 \
       --batch-size 64 --epochs 2 --tracking none
 
@@ -119,6 +119,8 @@ def main() -> None:
                          "default keeps PyTorch's defaults, as in the thesis runs")
     ap.add_argument("--compile", choices=["none", "default", "max-autotune"], default="none",
                     help="torch.compile the model's forward")
+    ap.add_argument("--attn", choices=["sdpa", "math"], default="sdpa",
+                    help="attention implementation (tools/attention_patch.py)")
     ap.add_argument("trainer_args", nargs=argparse.REMAINDER,
                     help="arguments for train_baseline.py, after --")
     args = ap.parse_args()
@@ -127,12 +129,16 @@ def main() -> None:
     if args.tf32 != "default":
         torch.backends.cuda.matmul.allow_tf32 = args.tf32 == "on"
         torch.backends.cudnn.allow_tf32 = args.tf32 == "on"
-    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  compile={args.compile}  "
+    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  compile={args.compile}  attn={args.attn}  "
           f"tf32_matmul={torch.backends.cuda.matmul.allow_tf32}  "
           f"tf32_cudnn={torch.backends.cudnn.allow_tf32}  torch={torch.__version__}", flush=True)
 
     tb = load_train_baseline()
     from src.training import trainer  # the module object train_baseline uses
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import attention_patch
+    attention_patch.install(args.attn)
 
     tb.CHECKPOINT_DIR = SCRATCH / "checkpoints"
     tb._RESULTS_DIR = SCRATCH / "results"

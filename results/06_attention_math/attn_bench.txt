@@ -1,0 +1,21 @@
+GPU: NVIDIA GeForce GTX 1660  sm_75  torch 2.11.0+cu126  batch=64  dropout=0.25  FP32
+
+== spatial: 5504 sequences x 23 tokens, bias=no  (one L x L attention matrix in FP32 = 44 MiB)
+implementation     fwd ms  fwd+bwd ms  peak MiB   max err
+sdpa                 5.57       26.37       504   2.2e-06
+sdpa:FLASH              not supported   (No available kernel. Aborting execution.)
+sdpa:EFFICIENT       5.57       26.55       504   2.2e-06
+sdpa:CUDNN              not supported   (No available kernel. Aborting execution.)
+sdpa:MATH            7.31       18.19       302   1.6e-06
+math                 5.27       15.82       271   1.6e-06
+math+compile         4.66       13.86       199   1.6e-06
+
+== temporal: 1472 sequences x 86 tokens, bias=yes  (one L x L attention matrix in FP32 = 166 MiB)
+implementation     fwd ms  fwd+bwd ms  peak MiB   max err
+sdpa                 7.06       41.66       528   3.9e-06
+sdpa:FLASH              not supported   (No available kernel. Aborting execution.)
+sdpa:EFFICIENT       7.06       41.69       528   3.9e-06
+sdpa:CUDNN              not supported   (No available kernel. Aborting execution.)
+sdpa:MATH           15.47       32.96       788   3.1e-06
+math                10.33       27.47       757   3.1e-06
+math+compile         5.76       17.60       637   2.8e-06
