@@ -1,0 +1,6 @@
+L=23 bias=False  max abs err out/dq/dk/dv: 2.4e-07 4.8e-07 4.8e-07 4.8e-07
+  dropout grad check: autograd 0.0801  finite diff 0.0800
+L=86 bias=True  max abs err out/dq/dk/dv/dbias: 3.6e-07 7.2e-07 7.2e-07 4.8e-07 7.2e-07
+  dropout grad check: autograd -0.4956  finite diff -0.4956
+PASS (worst 7.2e-07)
+torch.compile fullgraph: OK

@@ -12,10 +12,14 @@ is summed per program in registers and added with one atomic per program.
 from __future__ import annotations
 
 import math
+import os
+from typing import Optional
 
 import torch
 import triton
 import triton.language as tl
+from torch import Tensor
+from torch.library import triton_op, wrap_triton
 
 
 @triton.jit
@@ -25,12 +29,15 @@ def _fwd_kernel(
     skn, skh, skl,
     svn, svh, svl,
     son, soh, sol,
-    N, L, scale, p_drop, seed,
+    N, L, SEED,
+    # Constexpr: compiled graphs would otherwise pass float scalars as FP64.
+    scale: tl.constexpr, p_drop: tl.constexpr,
     HAS_BIAS: tl.constexpr, BLOCK_L: tl.constexpr, D: tl.constexpr,
     SEQ_PER_PROG: tl.constexpr, NH: tl.constexpr,
 ):
     pid_n = tl.program_id(0)
     h = tl.program_id(1)
+    seed = tl.load(SEED)
     rows = tl.arange(0, BLOCK_L)
     cols = tl.arange(0, BLOCK_L)
     dd = tl.arange(0, D)
@@ -84,12 +91,15 @@ def _bwd_kernel(
     svn, svh, svl,
     son, soh, sol,          # strides of o and do (same layout)
     sgn, sgh, sgl,          # strides of dq, dk, dv (contiguous, same layout)
-    N, L, scale, p_drop, seed,
+    N, L, SEED,
+    # Constexpr: compiled graphs would otherwise pass float scalars as FP64.
+    scale: tl.constexpr, p_drop: tl.constexpr,
     HAS_BIAS: tl.constexpr, BLOCK_L: tl.constexpr, D: tl.constexpr,
     SEQ_PER_PROG: tl.constexpr, NH: tl.constexpr,
 ):
     pid_n = tl.program_id(0)
     h = tl.program_id(1)
+    seed = tl.load(SEED)
     rows = tl.arange(0, BLOCK_L)
     cols = tl.arange(0, BLOCK_L)
     dd = tl.arange(0, D)
@@ -166,71 +176,99 @@ def _check(q, k, v):
         assert t.stride(-1) == 1, "last dim must be contiguous"
 
 
-class _ShortAttention(torch.autograd.Function):
-    @staticmethod
-    def forward(ctx, q, k, v, bias, dropout_p, seq_per_prog):
-        _check(q, k, v)
-        N, H, L, D = q.shape
-        BLOCK_L = max(16, triton.next_power_of_2(L))
-        scale = 1.0 / math.sqrt(D)
-        seed = int(torch.randint(0, 2**31 - 1, (1,)).item()) if dropout_p > 0 else 0
-        o = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
-        lse = torch.empty((N, H, BLOCK_L), device=q.device, dtype=torch.float32)
-        has_bias = bias is not None
-        b = bias.contiguous() if has_bias else q  # dummy pointer when no bias
-        if has_bias:
-            assert bias.shape == (H, L, L), "bias must be [H, L, L]"
-        grid = (triton.cdiv(N, seq_per_prog), H)
-        _fwd_kernel[grid](
-            q, k, v, b, o, lse,
-            q.stride(0), q.stride(1), q.stride(2),
-            k.stride(0), k.stride(1), k.stride(2),
-            v.stride(0), v.stride(1), v.stride(2),
-            o.stride(0), o.stride(1), o.stride(2),
-            N, L, scale, float(dropout_p), seed,
-            HAS_BIAS=has_bias, BLOCK_L=BLOCK_L, D=D, SEQ_PER_PROG=seq_per_prog, NH=H,
-            num_warps=4 if BLOCK_L <= 32 else 8, num_stages=1,
-        )
-        ctx.save_for_backward(q, k, v, b, o, lse)
-        ctx.meta = (has_bias, float(dropout_p), seed, BLOCK_L, scale, seq_per_prog)
-        return o
-
-    @staticmethod
-    def backward(ctx, do):
-        q, k, v, b, o, lse = ctx.saved_tensors
-        has_bias, p_drop, seed, BLOCK_L, scale, seq_per_prog = ctx.meta
-        N, H, L, D = q.shape
-        do = do.contiguous()
-        dq = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
-        dk = torch.empty_like(dq)
-        dv = torch.empty_like(dq)
-        db = torch.zeros((H, L, L), device=q.device, dtype=torch.float32) if has_bias else dq
-        grid = (triton.cdiv(N, seq_per_prog), H)
-        _bwd_kernel[grid](
-            q, k, v, b, do, o, lse, dq, dk, dv, db,
-            q.stride(0), q.stride(1), q.stride(2),
-            k.stride(0), k.stride(1), k.stride(2),
-            v.stride(0), v.stride(1), v.stride(2),
-            o.stride(0), o.stride(1), o.stride(2),
-            dq.stride(0), dq.stride(1), dq.stride(2),
-            N, L, scale, p_drop, seed,
-            HAS_BIAS=has_bias, BLOCK_L=BLOCK_L, D=D, SEQ_PER_PROG=seq_per_prog, NH=H,
-            num_warps=4 if BLOCK_L <= 32 else 8, num_stages=1,
-        )
-        return dq, dk, dv, (db if has_bias else None), None, None
+# The CPU interpreter's kernels cannot be wrapped; launch them directly there.
+_wrap = (lambda kernel: kernel) if os.environ.get("TRITON_INTERPRET") else wrap_triton
 
 
-# Opaque to torch.compile: each call is a graph break (see results/07_triton_kernel.md).
-@torch.compiler.disable
+def _launch_meta(q):
+    block_l = max(16, triton.next_power_of_2(q.shape[-2]))
+    return block_l, (4 if block_l <= 32 else 8)
+
+
+# Custom ops, so torch.compile traces through them instead of breaking the
+# graph. The dropout seed is a device tensor: no host sync.
+@triton_op("thesis::short_attn_fwd", mutates_args={})
+def short_attn_fwd(q: Tensor, k: Tensor, v: Tensor, bias: Optional[Tensor], seed: Tensor,
+                   dropout_p: float, seq_per_prog: int) -> tuple[Tensor, Tensor]:
+    _check(q, k, v)
+    N, H, L, D = q.shape
+    block_l, warps = _launch_meta(q)
+    o = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
+    lse = torch.empty((N, H, block_l), device=q.device, dtype=torch.float32)
+    if bias is not None:
+        assert bias.shape == (H, L, L), "bias must be [H, L, L]"
+    b = bias.contiguous() if bias is not None else q  # dummy pointer without bias
+    grid = (triton.cdiv(N, seq_per_prog), H)
+    _wrap(_fwd_kernel)[grid](
+        q, k, v, b, o, lse,
+        q.stride(0), q.stride(1), q.stride(2),
+        k.stride(0), k.stride(1), k.stride(2),
+        v.stride(0), v.stride(1), v.stride(2),
+        o.stride(0), o.stride(1), o.stride(2),
+        N, L, seed,
+        scale=1.0 / math.sqrt(D), p_drop=dropout_p,
+        HAS_BIAS=bias is not None, BLOCK_L=block_l, D=D, SEQ_PER_PROG=seq_per_prog, NH=H,
+        num_warps=warps, num_stages=1,
+    )
+    return o, lse
+
+
+@triton_op("thesis::short_attn_bwd", mutates_args={})
+def short_attn_bwd(do: Tensor, q: Tensor, k: Tensor, v: Tensor, bias: Optional[Tensor],
+                   o: Tensor, lse: Tensor, seed: Tensor, dropout_p: float,
+                   seq_per_prog: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+    N, H, L, D = q.shape
+    block_l, warps = _launch_meta(q)
+    do = do.contiguous()  # the kernel reads do with o's strides
+    dq = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
+    dk = torch.empty_like(dq)
+    dv = torch.empty_like(dq)
+    has_bias = bias is not None
+    db = torch.zeros((H, L, L) if has_bias else (0,), device=q.device, dtype=torch.float32)
+    b = bias.contiguous() if has_bias else q
+    grid = (triton.cdiv(N, seq_per_prog), H)
+    _wrap(_bwd_kernel)[grid](
+        q, k, v, b, do, o, lse, dq, dk, dv, db,
+        q.stride(0), q.stride(1), q.stride(2),
+        k.stride(0), k.stride(1), k.stride(2),
+        v.stride(0), v.stride(1), v.stride(2),
+        o.stride(0), o.stride(1), o.stride(2),
+        dq.stride(0), dq.stride(1), dq.stride(2),
+        N, L, seed,
+        scale=1.0 / math.sqrt(D), p_drop=dropout_p,
+        HAS_BIAS=has_bias, BLOCK_L=block_l, D=D, SEQ_PER_PROG=seq_per_prog, NH=H,
+        num_warps=warps, num_stages=1,
+    )
+    return dq, dk, dv, db
+
+
+def _setup_context(ctx, inputs, output):
+    q, k, v, bias, seed, dropout_p, seq_per_prog = inputs
+    o, lse = output
+    ctx.save_for_backward(q, k, v, bias, o, lse, seed)
+    ctx.dropout_p, ctx.seq_per_prog = dropout_p, seq_per_prog
+
+
+def _backward(ctx, do, _dlse):
+    q, k, v, bias, o, lse, seed = ctx.saved_tensors
+    dq, dk, dv, db = short_attn_bwd(do, q, k, v, bias, o, lse, seed,
+                                    ctx.dropout_p, ctx.seq_per_prog)
+    return dq, dk, dv, (db if bias is not None else None), None, None, None
+
+
+short_attn_fwd.register_autograd(_backward, setup_context=_setup_context)
+
+
 def triton_attention(q, k, v, bias=None, dropout_p: float = 0.0, seq_per_prog: int = 16):
     """Same interface as attention_patch.math_attention."""
-    return _ShortAttention.apply(q, k, v, bias, dropout_p, seq_per_prog)
+    seed = torch.randint(0, 2**31 - 1, (1,), device=q.device, dtype=torch.int32)
+    o, _ = short_attn_fwd(q, k, v, bias, seed, float(dropout_p), seq_per_prog)
+    return o
 
 
 if __name__ == "__main__":
     # Correctness test against math_attention; without a GPU:
     #   TRITON_INTERPRET=1 python tools/triton_short_attn.py
-    import os
     import sys
     from pathlib import Path
 
@@ -272,3 +310,10 @@ if __name__ == "__main__":
         fd = ((fp - fm) / (2 * eps)).item()
         print(f"  dropout grad check: autograd {dx[idx].item():.4f}  finite diff {fd:.4f}")
     print("PASS" if worst < 1e-4 else "FAIL", f"(worst {worst:.1e})")
+
+    if device == "cuda":
+        # fullgraph=True raises on any graph break.
+        f = torch.compile(lambda a, b, c: triton_attention(a, b, c, None, 0.25), fullgraph=True)
+        q, k, v = (torch.randn(64, 4, 23, 16, device=device, requires_grad=True) for _ in range(3))
+        f(q, k, v).sum().backward()
+        print("torch.compile fullgraph: OK")
