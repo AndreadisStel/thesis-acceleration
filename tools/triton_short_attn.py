@@ -1,9 +1,16 @@
-"""Triton attention kernel for short sequences (L <= 128, head dim 16, FP32), forward + backward.
+"""Triton attention kernels for short sequences (head dim 16, FP32), forward + backward.
 
-One program handles one head for a chunk of sequences. Each sequence's whole
-L x L matrix (padded to the next power of two) is kept in registers: no tiling
-loop, no online softmax, and the matrix is never written to memory. The
-backward recomputes it from q, k and the saved per-row log-sum-exp.
+L <= 64: one program handles one head for a chunk of sequences, and each
+sequence's whole L x L matrix (padded to a power of two) stays in registers.
+
+L > 64: the matrix is split into 32 x 32 tiles (86 pads to 96, not 128), so
+tl.dot operands fit in sm_75's 64 KB of shared memory. The forward uses an
+online softmax across the key tiles. In the backward each program owns one
+key tile and loops over the query tiles, so dk and dv need no atomics; dq gets
+one atomic add per key tile.
+
+In both, the matrix is never written to memory: the backward recomputes it
+from q, k and the saved per-row log-sum-exp.
 
 Dropout uses Triton's counter-based RNG, so the backward regenerates the
 forward's mask from (seed, position) instead of storing it. The bias gradient
@@ -70,16 +77,8 @@ def _fwd_kernel(
                 keep = tl.rand(seed, offs) >= p_drop
                 p = tl.where(keep, p / (1.0 - p_drop), 0.0)
 
-            if BLOCK_L <= 64:
-                o = tl.dot(p, v, input_precision="ieee")
-                tl.store(O + n * son + h * soh + rows[:, None] * sol + dd[None, :], o, mask=row_ok[:, None])
-            else:
-                # A [128, 128] FP32 tl.dot operand exceeds sm_75's 64 KB of shared
-                # memory: compute P @ V one head-dim column at a time.
-                for d in range(D):
-                    vd = tl.load(V + n * svn + h * svh + cols * svl + d, mask=col_ok, other=0.0)
-                    od = tl.sum(p * vd[None, :], axis=1)
-                    tl.store(O + n * son + h * soh + rows * sol + d, od, mask=row_ok)
+            o = tl.dot(p, v, input_precision="ieee")
+            tl.store(O + n * son + h * soh + rows[:, None] * sol + dd[None, :], o, mask=row_ok[:, None])
             tl.store(LSE + (n * NH + h) * BLOCK_L + rows, lse, mask=row_ok)
 
 
@@ -142,36 +141,153 @@ def _bwd_kernel(
             delta = tl.sum(do * o, axis=1)
             ds = p * (dp - delta[:, None])
             dbias += ds
-            if BLOCK_L <= 64:
-                dv = tl.dot(tl.trans(pd), do, input_precision="ieee")
-                dq = tl.dot(ds, k, input_precision="ieee") * scale
-                dk = tl.dot(tl.trans(ds), q, input_precision="ieee") * scale
-                base = n * sgn + h * sgh + rows[:, None] * sgl + dd[None, :]
-                tl.store(DQ + base, dq, mask=row_ok[:, None])
-                tl.store(DK + base, dk, mask=row_ok[:, None])
-                tl.store(DV + base, dv, mask=row_ok[:, None])
-            else:
-                # Same shared-memory limit as in the forward.
-                for d in range(D):
-                    do_d = tl.load(DO + n * son + h * soh + rows * sol + d, mask=row_ok, other=0.0)
-                    q_d = tl.load(Q + n * sqn + h * sqh + rows * sql + d, mask=row_ok, other=0.0)
-                    k_d = tl.load(K + n * skn + h * skh + cols * skl + d, mask=col_ok, other=0.0)
-                    dv_d = tl.sum(pd * do_d[:, None], axis=0)
-                    dq_d = tl.sum(ds * k_d[None, :], axis=1) * scale
-                    dk_d = tl.sum(ds * q_d[:, None], axis=0) * scale
-                    tl.store(DQ + n * sgn + h * sgh + rows * sgl + d, dq_d, mask=row_ok)
-                    tl.store(DK + n * sgn + h * sgh + cols * sgl + d, dk_d, mask=col_ok)
-                    tl.store(DV + n * sgn + h * sgh + cols * sgl + d, dv_d, mask=col_ok)
+            dv = tl.dot(tl.trans(pd), do, input_precision="ieee")
+            dq = tl.dot(ds, k, input_precision="ieee") * scale
+            dk = tl.dot(tl.trans(ds), q, input_precision="ieee") * scale
+            base = n * sgn + h * sgh + rows[:, None] * sgl + dd[None, :]
+            tl.store(DQ + base, dq, mask=row_ok[:, None])
+            tl.store(DK + base, dk, mask=row_ok[:, None])
+            tl.store(DV + base, dv, mask=row_ok[:, None])
 
     if HAS_BIAS:
         tl.atomic_add(DB + h * L * L + rows[:, None] * L + cols[None, :], dbias, mask=lmask)
 
 
+@triton.jit
+def _fwd_tiled_kernel(
+    Q, K, V, B, O, LSE,
+    sqn, sqh, sql,
+    skn, skh, skl,
+    svn, svh, svl,
+    son, soh, sol,
+    L, LP, SEED,
+    scale: tl.constexpr, p_drop: tl.constexpr,
+    HAS_BIAS: tl.constexpr, BM: tl.constexpr, NB: tl.constexpr, D: tl.constexpr, NH: tl.constexpr,
+):
+    i = tl.program_id(0)
+    n = tl.program_id(1)
+    h = tl.program_id(2)
+    seed = tl.load(SEED)
+    rows = i * BM + tl.arange(0, BM)
+    dd = tl.arange(0, D)
+    row_ok = rows < L
+    q = tl.load(Q + n * sqn + h * sqh + rows[:, None] * sql + dd[None, :], mask=row_ok[:, None], other=0.0)
+
+    m = tl.full((BM,), float("-inf"), dtype=tl.float32)
+    z = tl.zeros((BM,), dtype=tl.float32)
+    acc = tl.zeros((BM, D), dtype=tl.float32)
+    for jb in range(NB):
+        cols = jb * BM + tl.arange(0, BM)
+        col_ok = cols < L
+        k = tl.load(K + n * skn + h * skh + cols[:, None] * skl + dd[None, :], mask=col_ok[:, None], other=0.0)
+        v = tl.load(V + n * svn + h * svh + cols[:, None] * svl + dd[None, :], mask=col_ok[:, None], other=0.0)
+        s = tl.dot(q, tl.trans(k), input_precision="ieee") * scale
+        if HAS_BIAS:
+            s += tl.load(B + h * L * L + rows[:, None] * L + cols[None, :],
+                         mask=row_ok[:, None] & col_ok[None, :], other=0.0)
+        s = tl.where(col_ok[None, :], s, float("-inf"))
+        m_new = tl.maximum(m, tl.max(s, axis=1))
+        alpha = tl.exp(m - m_new)
+        e = tl.exp(s - m_new[:, None])
+        z = z * alpha + tl.sum(e, axis=1)   # normaliser uses the probabilities before dropout
+        if p_drop > 0.0:
+            offs = (n * NH + h) * L * L + rows[:, None] * L + cols[None, :]
+            keep = tl.rand(seed, offs) >= p_drop
+            e = tl.where(keep, e / (1.0 - p_drop), 0.0)
+        acc = acc * alpha[:, None] + tl.dot(e, v, input_precision="ieee")
+        m = m_new
+
+    o = acc / z[:, None]
+    tl.store(O + n * son + h * soh + rows[:, None] * sol + dd[None, :], o, mask=row_ok[:, None])
+    tl.store(LSE + (n * NH + h) * LP + rows, m + tl.log(z), mask=row_ok)
+
+
+@triton.jit
+def _bwd_tiled_kernel(
+    Q, K, V, B, DO, O, LSE, DQ, DK, DV, DB,
+    sqn, sqh, sql,
+    skn, skh, skl,
+    svn, svh, svl,
+    son, soh, sol,
+    sgn, sgh, sgl,
+    N, L, LP, SEED,
+    scale: tl.constexpr, p_drop: tl.constexpr,
+    HAS_BIAS: tl.constexpr, BM: tl.constexpr, NB: tl.constexpr, D: tl.constexpr,
+    SEQ_PER_PROG: tl.constexpr, NH: tl.constexpr,
+):
+    # One program per key tile j and chunk of sequences. dk and dv for tile j are
+    # complete after the loop over query tiles; dq gets one atomic add per key tile.
+    j = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    h = tl.program_id(2)
+    seed = tl.load(SEED)
+    cols = j * BM + tl.arange(0, BM)
+    dd = tl.arange(0, D)
+    col_ok = cols < L
+    # One bias-gradient accumulator per query tile (NB <= 3, so L <= 96).
+    db0 = tl.zeros((BM, BM), dtype=tl.float32)
+    db1 = tl.zeros((BM, BM), dtype=tl.float32)
+    db2 = tl.zeros((BM, BM), dtype=tl.float32)
+
+    for s_i in range(SEQ_PER_PROG):
+        n = pid_n * SEQ_PER_PROG + s_i
+        if n < N:
+            k = tl.load(K + n * skn + h * skh + cols[:, None] * skl + dd[None, :], mask=col_ok[:, None], other=0.0)
+            v = tl.load(V + n * svn + h * svh + cols[:, None] * svl + dd[None, :], mask=col_ok[:, None], other=0.0)
+            dk = tl.zeros((BM, D), dtype=tl.float32)
+            dv = tl.zeros((BM, D), dtype=tl.float32)
+            for i in tl.static_range(NB):
+                rows = i * BM + tl.arange(0, BM)
+                row_ok = rows < L
+                lmask = row_ok[:, None] & col_ok[None, :]
+                q = tl.load(Q + n * sqn + h * sqh + rows[:, None] * sql + dd[None, :], mask=row_ok[:, None], other=0.0)
+                do = tl.load(DO + n * son + h * soh + rows[:, None] * sol + dd[None, :], mask=row_ok[:, None], other=0.0)
+                o = tl.load(O + n * son + h * soh + rows[:, None] * sol + dd[None, :], mask=row_ok[:, None], other=0.0)
+                lse = tl.load(LSE + (n * NH + h) * LP + rows, mask=row_ok, other=0.0)
+
+                s = tl.dot(q, tl.trans(k), input_precision="ieee") * scale
+                if HAS_BIAS:
+                    s += tl.load(B + h * L * L + rows[:, None] * L + cols[None, :], mask=lmask, other=0.0)
+                p = tl.where(lmask, tl.exp(s - lse[:, None]), 0.0)
+
+                dpd = tl.dot(do, tl.trans(v), input_precision="ieee")
+                if p_drop > 0.0:
+                    offs = (n * NH + h) * L * L + rows[:, None] * L + cols[None, :]
+                    keep = tl.rand(seed, offs) >= p_drop
+                    pd = tl.where(keep, p / (1.0 - p_drop), 0.0)
+                    dp = tl.where(keep, dpd / (1.0 - p_drop), 0.0)
+                else:
+                    pd = p
+                    dp = dpd
+
+                delta = tl.sum(do * o, axis=1)
+                ds = p * (dp - delta[:, None])
+                if i == 0:
+                    db0 += ds
+                elif i == 1:
+                    db1 += ds
+                else:
+                    db2 += ds
+                dv += tl.dot(tl.trans(pd), do, input_precision="ieee")
+                dk += tl.dot(tl.trans(ds), q, input_precision="ieee")
+                tl.atomic_add(DQ + n * sgn + h * sgh + rows[:, None] * sgl + dd[None, :],
+                              tl.dot(ds, k, input_precision="ieee") * scale, mask=row_ok[:, None])
+
+            g = n * sgn + h * sgh + cols[:, None] * sgl + dd[None, :]
+            tl.store(DK + g, dk * scale, mask=col_ok[:, None])
+            tl.store(DV + g, dv, mask=col_ok[:, None])
+
+    if HAS_BIAS:
+        for i in tl.static_range(NB):
+            rows = i * BM + tl.arange(0, BM)
+            lmask = (rows < L)[:, None] & col_ok[None, :]
+            db = db0 if i == 0 else (db1 if i == 1 else db2)
+            tl.atomic_add(DB + h * L * L + rows[:, None] * L + cols[None, :], db, mask=lmask)
+
 def _check(q, k, v):
     assert q.dtype == torch.float32, "FP32 only"
     assert q.shape == k.shape == v.shape and q.dim() == 4
     assert q.shape[-1] == 16, "head dim 16 only"
-    assert q.shape[-2] <= 128, "short sequences only (L <= 128)"
     for t in (q, k, v):
         assert t.stride(-1) == 1, "last dim must be contiguous"
 
@@ -180,9 +296,20 @@ def _check(q, k, v):
 _wrap = (lambda kernel: kernel) if os.environ.get("TRITON_INTERPRET") else wrap_triton
 
 
+TILE = 32          # tile size of the tiled path
+WHOLE_MAX_L = 64   # longest sequence kept whole in registers
+TILED_FWD_WARPS = 2
+TILED_BWD_WARPS = 4
+TILED_BWD_SEQ_PER_PROG = 1   # measured best; more sequences per program spill registers
+
+
 def _launch_meta(q):
     block_l = max(16, triton.next_power_of_2(q.shape[-2]))
     return block_l, (4 if block_l <= 32 else 8)
+
+
+def _strides(*ts):
+    return [s for t in ts for s in (t.stride(0), t.stride(1), t.stride(2))]
 
 
 # Custom ops, so torch.compile traces through them instead of breaking the
@@ -192,12 +319,23 @@ def short_attn_fwd(q: Tensor, k: Tensor, v: Tensor, bias: Optional[Tensor], seed
                    dropout_p: float, seq_per_prog: int) -> tuple[Tensor, Tensor]:
     _check(q, k, v)
     N, H, L, D = q.shape
-    block_l, warps = _launch_meta(q)
     o = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
-    lse = torch.empty((N, H, block_l), device=q.device, dtype=torch.float32)
     if bias is not None:
         assert bias.shape == (H, L, L), "bias must be [H, L, L]"
     b = bias.contiguous() if bias is not None else q  # dummy pointer without bias
+    if L > WHOLE_MAX_L:
+        lp = triton.cdiv(L, TILE) * TILE
+        lse = torch.empty((N, H, lp), device=q.device, dtype=torch.float32)
+        _wrap(_fwd_tiled_kernel)[(lp // TILE, N, H)](
+            q, k, v, b, o, lse, *_strides(q, k, v, o),
+            L, lp, seed,
+            scale=1.0 / math.sqrt(D), p_drop=dropout_p,
+            HAS_BIAS=bias is not None, BM=TILE, NB=lp // TILE, D=D, NH=H,
+            num_warps=TILED_FWD_WARPS, num_stages=1,
+        )
+        return o, lse
+    block_l, warps = _launch_meta(q)
+    lse = torch.empty((N, H, block_l), device=q.device, dtype=torch.float32)
     grid = (triton.cdiv(N, seq_per_prog), H)
     _wrap(_fwd_kernel)[grid](
         q, k, v, b, o, lse,
@@ -218,14 +356,28 @@ def short_attn_bwd(do: Tensor, q: Tensor, k: Tensor, v: Tensor, bias: Optional[T
                    o: Tensor, lse: Tensor, seed: Tensor, dropout_p: float,
                    seq_per_prog: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
     N, H, L, D = q.shape
-    block_l, warps = _launch_meta(q)
-    do = do.contiguous()  # the kernel reads do with o's strides
-    dq = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
-    dk = torch.empty_like(dq)
-    dv = torch.empty_like(dq)
+    do = do.contiguous()  # the kernels read do with o's strides
     has_bias = bias is not None
     db = torch.zeros((H, L, L) if has_bias else (0,), device=q.device, dtype=torch.float32)
     b = bias.contiguous() if has_bias else q
+    if L > WHOLE_MAX_L:
+        nb = triton.cdiv(L, TILE)
+        assert nb <= 3, "tiled backward supports L <= 96"
+        dq = torch.zeros((N, H, L, D), device=q.device, dtype=q.dtype)  # accumulated with atomics
+        dk = torch.empty_like(dq)
+        dv = torch.empty_like(dq)
+        _wrap(_bwd_tiled_kernel)[(nb, triton.cdiv(N, TILED_BWD_SEQ_PER_PROG), H)](
+            q, k, v, b, do, o, lse, dq, dk, dv, db, *_strides(q, k, v, o, dq),
+            N, L, lse.shape[-1], seed,
+            scale=1.0 / math.sqrt(D), p_drop=dropout_p,
+            HAS_BIAS=has_bias, BM=TILE, NB=nb, D=D, SEQ_PER_PROG=TILED_BWD_SEQ_PER_PROG, NH=H,
+            num_warps=TILED_BWD_WARPS, num_stages=1,
+        )
+        return dq, dk, dv, db
+    block_l, warps = _launch_meta(q)
+    dq = torch.empty((N, H, L, D), device=q.device, dtype=q.dtype)
+    dk = torch.empty_like(dq)
+    dv = torch.empty_like(dq)
     grid = (triton.cdiv(N, seq_per_prog), H)
     _wrap(_bwd_kernel)[grid](
         q, k, v, b, do, o, lse, dq, dk, dv, db,
@@ -278,7 +430,7 @@ if __name__ == "__main__":
     device = "cuda" if torch.cuda.is_available() and not os.environ.get("TRITON_INTERPRET") else "cpu"
     torch.manual_seed(0)
     worst = 0.0
-    for L, with_bias in ((23, False), (86, True)):
+    for L, with_bias in ((23, False), (86, True), (86, False), (40, True)):
         N, H, D = 5, 4, 16
         q, k, v = (torch.randn(N, H, L, D, device=device, requires_grad=True) for _ in range(3))
         bias = (0.1 * torch.randn(H, L, L, device=device)).requires_grad_() if with_bias else None
@@ -313,7 +465,9 @@ if __name__ == "__main__":
 
     if device == "cuda":
         # fullgraph=True raises on any graph break.
-        f = torch.compile(lambda a, b, c: triton_attention(a, b, c, None, 0.25), fullgraph=True)
-        q, k, v = (torch.randn(64, 4, 23, 16, device=device, requires_grad=True) for _ in range(3))
-        f(q, k, v).sum().backward()
+        f = torch.compile(lambda a, b, c, d: triton_attention(a, b, c, d, 0.25), fullgraph=True)
+        for L, with_bias in ((23, False), (86, True)):
+            q, k, v = (torch.randn(64, 4, L, 16, device=device, requires_grad=True) for _ in range(3))
+            bias = torch.zeros(4, L, L, device=device, requires_grad=True) if with_bias else None
+            f(q, k, v, bias).sum().backward()
         print("torch.compile fullgraph: OK")

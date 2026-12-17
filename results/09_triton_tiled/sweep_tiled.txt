@@ -1,0 +1,22 @@
+forward
+  warps=1:   8.35 ms
+  warps=2:   5.68 ms
+  warps=4:   5.86 ms
+  warps=8:   8.88 ms
+backward (fwd+bwd minus fwd = 5.70 ms)
+  warps=1 seq_per_prog=  1:  61.83 ms
+  warps=1 seq_per_prog=  4:  49.56 ms
+  warps=1 seq_per_prog= 16:  46.32 ms
+  warps=1 seq_per_prog= 64:  50.86 ms
+  warps=2 seq_per_prog=  1:  44.74 ms
+  warps=2 seq_per_prog=  4:  38.50 ms
+  warps=2 seq_per_prog= 16:  34.45 ms
+  warps=2 seq_per_prog= 64:  34.79 ms
+  warps=4 seq_per_prog=  1:  12.98 ms
+  warps=4 seq_per_prog=  4:  20.21 ms
+  warps=4 seq_per_prog= 16:  18.76 ms
+  warps=4 seq_per_prog= 64:  18.82 ms
+  warps=8 seq_per_prog=  1:  17.99 ms
+  warps=8 seq_per_prog=  4:  16.35 ms
+  warps=8 seq_per_prog= 16:  15.65 ms
+  warps=8 seq_per_prog= 64:  15.59 ms

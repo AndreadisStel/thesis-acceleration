@@ -12,6 +12,7 @@ Each experiment changes one thing and has its own write-up: the prediction writt
 | 6 | Attention as matmul + softmax for short sequences | [06_attention_math.md](06_attention_math.md) |
 | 7 | Custom Triton attention kernel (work in progress) | [07_triton_kernel.md](07_triton_kernel.md) |
 | 8 | Triton kernel as a custom op, math path for temporal attention | [08_triton_custom_op.md](08_triton_custom_op.md) |
+| 9 | Tiled Triton kernel for the temporal attention | [09_triton_tiled.md](09_triton_tiled.md) |
 
 ## Setup used everywhere unless stated
 
