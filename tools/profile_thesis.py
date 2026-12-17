@@ -69,16 +69,82 @@ def load_train_baseline():
     return module
 
 
+def install_amp(trainer, epoch: dict, dtype: torch.dtype) -> None:
+    """Swap in a mixed-precision training epoch and autocast evaluation.
+
+    dtype=torch.float16 uses a GradScaler (below). dtype=torch.bfloat16 does
+    not need one: BF16 has the same exponent range as FP32, so small
+    gradients do not underflow; it only has fewer digits of precision.
+
+    Mixed precision: matmuls, convolutions and attention run in FP16 inside
+    torch.autocast; softmax, LayerNorm, sums and the loss stay in FP32 (autocast
+    decides per operation). Weights and AdamW state stay FP32. The GradScaler
+    multiplies the loss by a scale factor before backward so small gradients do
+    not underflow to zero in FP16, divides the gradients back before the step,
+    and skips the step (and halves the scale) if any gradient is inf/NaN.
+    """
+    # enabled=False turns every scaler call into a pass-through (for BF16).
+    scaler = torch.amp.GradScaler("cuda", enabled=dtype == torch.float16)
+    stats = {"skipped": 0}
+
+    def train_epoch_amp(model, loader, optimizer, criterion, device, micro_batch=0):
+        # Same logic as src/training/trainer.py:train_epoch (no micro-batch path).
+        assert not micro_batch, "--amp does not support micro_batch"
+        model.train()
+        total_loss, correct, n = 0.0, 0, 0
+        use_abs_bias = getattr(model, "use_abs_temporal_bias", False)
+        for batch in loader:
+            if len(batch) == 3:
+                X, y, window_idx = batch
+            else:
+                X, y = batch
+                window_idx = None
+            X, y = X.to(device), y.to(device)
+            optimizer.zero_grad()
+            with torch.autocast("cuda", dtype=dtype):
+                if use_abs_bias and window_idx is not None:
+                    logits = model(X, window_idx=window_idx.to(device))
+                else:
+                    logits = model(X)
+                loss = criterion(logits, y)
+            scaler.scale(loss).backward()
+            scale_before = scaler.get_scale()
+            scaler.step(optimizer)
+            scaler.update()
+            if scaler.is_enabled() and scaler.get_scale() < scale_before:  # inf/NaN found: step skipped
+                stats["skipped"] += 1
+            total_loss += loss.item() * len(y)
+            correct += (logits.argmax(1) == y).sum().item()
+            n += len(y)
+        print(f"[profile] epoch {epoch['n']}: GradScaler scale={scaler.get_scale():g}"
+              f"  skipped steps so far={stats['skipped']}", flush=True)
+        return total_loss / n, correct / n
+
+    trainer.train_epoch = train_epoch_amp
+
+    for name in ("voted_evaluate", "majority_vote_accuracy"):
+        original = getattr(trainer, name)
+
+        @functools.wraps(original)
+        def under_autocast(*a, _original=original, **kw):
+            with torch.autocast("cuda", dtype=dtype):
+                return _original(*a, **kw)
+
+        setattr(trainer, name, under_autocast)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--capture-epoch", type=int, default=0,
                     help="epoch to record with cudaProfilerStart/Stop (0 = off)")
+    ap.add_argument("--amp", choices=["none", "fp16"], default="none",
+                    help="fp16: autocast + GradScaler. The thesis default is FP32.")
     ap.add_argument("trainer_args", nargs=argparse.REMAINDER,
                     help="arguments for train_baseline.py, after --")
     args = ap.parse_args()
     trainer_args = [a for a in args.trainer_args if a != "--"]
 
-    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  torch={torch.__version__}", flush=True)
+    print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  torch={torch.__version__}", flush=True)
 
     tb = load_train_baseline()
     from src.training import trainer  # same module object train_baseline uses
@@ -174,6 +240,14 @@ def main() -> None:
             torch.cuda.cudart().cudaProfilerStart()
             print(f"[profile] capture started at epoch {epoch['n']}", flush=True)
         return f"train_epoch {epoch['n']}"
+
+    # 5b. Optional mixed precision (--amp fp16). Replaces trainer.train_epoch
+    #     with a copy that runs forward + loss under autocast and uses a
+    #     GradScaler for backward and the optimizer step. Evaluation also runs
+    #     under autocast. Without --amp nothing here is used, so the FP32 path
+    #     is the thesis code unchanged.
+    if args.amp != "none":
+        install_amp(trainer, epoch, torch.float16)
 
     wrap("train_epoch", epoch_label)
     wrap("voted_evaluate",

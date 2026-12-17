@@ -5,6 +5,7 @@ Each experiment changes one thing and has its own write-up: the prediction writt
 | # | Experiment | Write-up |
 |---|---|---|
 | 1 | FP32 baseline profile (Nsight Systems) | [01_fp32_baseline.md](01_fp32_baseline.md) |
+| 2 | FP16 autocast on the GTX 1660 | [02_fp16.md](02_fp16.md) |
 
 ## Setup used everywhere unless stated
 
