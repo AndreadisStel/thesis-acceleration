@@ -1,0 +1,149 @@
+Time (%),Total Time (ns),Instances,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+21.6,10441969582,720,14502735.5,14578828.5,14107148,17631087,269504.9,_bwd_tiled_kernel
+10.3,4960319863,864,5741111.0,5759734.5,5506921,7250374,150769.0,_fwd_tiled_kernel
+6.8,3291855657,4320,762003.6,790065.0,2816,2144931,480256.0,volta_sgemm_32x128_nn
+5.2,2491391203,3600,692053.1,681648.5,380608,1520481,244472.7,volta_sgemm_64x32_sliced1x4_nt
+4.8,2303448841,4608,499880.4,449761.0,3200,1738658,318128.0,volta_sgemm_32x128_tn
+4.6,2228958633,1872,1190683.0,1119169.5,661729,1755587,184309.8,volta_sgemm_128x64_tn
+4.4,2129417210,720,2957523.9,2955268.0,2920706,3508707,32401.9,attn_bwd
+3.3,1588206436,864,1838201.9,1942514.0,1243202,2356195,250193.2,attn_fwd
+1.9,911184346,720,1265533.8,1263362.0,1243650,1456994,12748.5,triton_poi_fused_gelu_gelu_backward_native_dropout_backward_view_6
+1.8,857178128,720,1190525.2,1187745.0,1165217,1410626,14643.1,triton_poi_fused_add_clone_permute_select_backward_16
+1.7,807106728,360,2241963.1,2239970.0,2218402,2712995,30717.9,triton_poi_fused_add_convolution_backward_div_expand_mul_pow_sub_view_50
+1.7,804282453,1440,558529.5,556640.0,552961,1083009,19518.5,triton_red_fused__unsafe_view_add_clone_permute_select_backward_sum_view_17
+1.6,766224845,720,1064201.2,1062609.0,1046945,1351138,15944.9,triton_per_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_native_layer_norm_native_layer_norm_backward_permute_view_19
+1.5,744337597,360,2067604.4,2068115.0,2035171,2154402,14313.6,"void wgrad_alg0_engine<float, (int)512, (int)6, (int)5, (int)3, (int)3, (int)3, (bool)0, (int)512>(int, int, int, const T1 *, int, T1 *, const T1 *, kernel_grad_params, unsigned long long, int, float, int, int, int, int)"
+1.3,647596592,720,899439.7,897777.0,880481,1119009,13252.8,triton_poi_fused_gelu_native_dropout_view_20
+1.2,583541621,360,1620948.9,1620098.0,1594210,1658466,14036.4,triton_red_fused_add_mean_mul_rsqrt_sub_var_view_0
+1.2,579019685,360,1608388.0,1607106.0,1592802,1646690,13908.0,triton_poi_fused__unsafe_view_add_avg_pool2d_backward_clone_elu_backward_mul_native_dropout_backward_permute_squeeze_sub_unsqueeze_view_44
+1.1,554289652,360,1539693.5,1537378.0,1509442,2107522,32717.9,triton_poi_fused_add_mul_sub_view_43
+1.1,548636181,432,1269991.2,1268001.5,1252225,1596418,22746.5,_5x_cudnn_volta_scudnn_128x32_relu_medium_nn_v1
+1.1,546167621,360,1517132.3,1516930.0,1488865,1585602,14443.4,triton_poi_fused_add_elu_mul_sub_view_1
+1.1,526944305,360,1463734.2,1458802.0,1411489,1609249,37156.7,triton_red_fused_mul_sub_sum_view_47
+1.1,507230425,360,1408973.4,1407938.0,1400609,1437090,8483.2,triton_red_fused_mul_neg_sub_sum_view_49
+1.0,465620137,720,646694.6,644609.0,632672,1201090,21912.0,triton_poi_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_permute_view_14
+0.9,456185233,720,633590.6,631968.0,620704,673729,8122.9,volta_sgemm_128x64_nn
+0.9,444553317,720,617435.2,616032.5,605536,745569,9947.1,volta_sgemm_32x128_nt
+0.9,425629620,1080,394101.5,393248.5,389344,425184,4796.8,triton_per_fused_native_layer_norm_backward_view_19
+0.8,403825107,2160,186956.1,186272.0,184929,571937,8838.2,triton_red_fused__to_copy_div_expand_mul_native_dropout_backward_native_layer_norm_backward_select_backward_sum_unsqueeze_view_4
+0.8,385370506,360,1070473.6,1068929.0,1058625,1108769,10032.1,triton_per_fused__to_copy__unsafe_view_add_clone_div_mul_native_dropout_backward_native_layer_norm_backward_permute_view_25
+0.7,323088970,720,448734.7,447600.0,439840,490656,6454.1,triton_poi_fused__to_copy__unsafe_view_add_clone_div_mul_native_dropout_backward_native_layer_norm_backward_permute_view_21
+0.6,312818086,360,868939.1,866529.0,848513,910786,10579.2,triton_per_fused__to_copy_add_div_expand_mul_native_dropout_backward_native_layer_norm_backward_select_backward_unsqueeze_view_9
+0.6,308326772,360,856463.3,854433.0,849793,989537,11886.9,triton_poi_fused_add_avg_pool2d_elu_mul_native_dropout_squeeze_sub_unsqueeze_view_2
+0.6,288043574,360,800121.0,798369.0,786433,836161,8605.0,triton_per_fused__unsafe_view_add_clone_native_layer_norm_native_layer_norm_backward_permute_view_28
+0.6,285540312,720,396583.8,395233.0,391873,723073,13587.2,triton_poi_fused_clone_permute_view_15
+0.6,284056073,720,394522.3,392912.0,389633,611393,10543.8,triton_poi_fused_clone_permute_17
+0.6,281393125,360,781647.6,780193.0,769409,816546,7583.5,triton_poi_fused_add_clone_native_layer_norm_backward_permute_view_20
+0.6,281152264,360,780978.5,779776.5,772321,816802,7130.7,triton_poi_fused__unsafe_view_add_clone_native_layer_norm_backward_permute_view_23
+0.6,280136403,360,778156.7,776577.0,771393,814017,8334.8,triton_poi_fused_add_clone_native_layer_norm_backward_permute_view_27
+0.6,267251675,720,371182.9,370304.5,368384,403297,4739.6,triton_red_fused_gelu_gelu_backward_native_dropout_backward_sum_view_7
+0.5,261386804,360,726074.5,724785.0,717889,760449,6433.0,triton_red_fused_sum_view_45
+0.5,229829676,360,638415.8,637472.0,629440,676577,6704.1,triton_poi_fused__to_copy_add_addmm_clone_div_mul_native_dropout_permute_view_22
+0.5,221365003,360,614902.8,610689.0,599873,1138785,32509.4,triton_per_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_native_layer_norm_native_layer_norm_backward_permute_view_23
+0.5,220516652,360,612546.3,610497.0,600129,656801,9494.9,triton_per_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_native_layer_norm_native_layer_norm_backward_permute_view_25
+0.5,219537083,360,609825.2,608097.0,595617,653760,9316.0,triton_per_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_native_layer_norm_permute_view_16
+0.3,161693118,360,449147.5,447024.5,442912,671393,13900.2,triton_poi_fused__to_copy__unsafe_view_add_clone_div_mul_native_dropout_backward_native_layer_norm_backward_permute_view_24
+0.3,160346210,360,445406.1,442112.5,435840,1125378,36675.9,triton_poi_fused__unsafe_view_add_cat_embedding_expand_mul_native_dropout_native_layer_norm_unsqueeze_view_8
+0.3,156361816,360,434338.4,432368.0,425792,629729,12606.5,triton_red_fused__unsafe_view_add_clone_native_dropout_backward_native_layer_norm_native_layer_norm_backward_permute_slice_sum_view_33
+0.3,145484546,360,404123.7,402848.0,399041,447329,6826.1,triton_per_fused__unsafe_view_clone_native_layer_norm_permute_11
+0.3,143189471,360,397748.5,396592.5,392672,441249,7310.9,triton_poi_fused_12
+0.3,142392397,720,197767.2,197312.0,196032,228544,3028.2,triton_per_fused__unsafe_view_clone_native_layer_norm_permute_10
+0.3,126559093,360,351553.0,351248.5,336640,375264,5170.7,triton_red_fused__unsafe_view_add_clone_native_dropout_backward_native_layer_norm_native_layer_norm_backward_permute_slice_sum_view_40
+0.2,117303183,72,1629210.9,1610819.0,1592514,1982403,72155.2,triton_red_fused_add_mean_mul_rsqrt_sub_var_view_2
+0.2,114555789,144,795526.3,792433.5,784673,840577,13135.7,triton_poi_fused_addmm_gelu_view_13
+0.2,108585745,720,150813.5,143840.5,3744,334528,147219.2,volta_sgemm_32x32_sliced1x4_nt
+0.2,106635999,360,296211.1,295776.5,291393,345728,3637.7,triton_per_fused__unsafe_view_add_clone_embedding_dense_backward_native_dropout_backward_native_layer_norm_native_layer_norm_backward_permute_slice_squeeze_sum_view_32
+0.2,105544480,720,146589.6,146400.0,144704,184993,2853.8,triton_poi_fused_native_dropout_21
+0.2,90870541,360,252418.2,251728.0,246880,302304,5581.4,triton_poi_fused__to_copy_div_expand_mul_native_dropout_backward_native_layer_norm_backward_select_backward_unsqueeze_view_3
+0.2,76733437,360,213148.4,212480.0,209728,253312,4447.7,triton_poi_fused__unsafe_view_clone_native_dropout_backward_permute_view_42
+0.2,75181663,360,208838.0,208448.0,207072,237665,2744.2,triton_per_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_native_layer_norm_native_layer_norm_backward_permute_view_15
+0.1,71153133,360,197647.6,197280.0,195872,227552,2555.6,triton_per_fused__to_copy__unsafe_view_add_addmm_clone_div_mul_native_dropout_native_layer_norm_permute_view_24
+0.1,67702891,360,188063.6,187296.5,185056,230496,4666.4,triton_poi_fused_clone_native_dropout_permute_view_3
+0.1,67463961,360,187399.9,186352.5,180448,250560,8730.8,triton_poi_fused_zeros_10
+0.1,66989618,4320,15506.9,16240.0,12512,20928,1948.4,"void at::native::reduce_kernel<(int)128, (int)4, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator ()(at::TensorIterator &)::[lambda(float, float) (instance 1)]>, unsigned int, float, (int)4, (int)4>>(T3)"
+0.1,60139740,72,835274.2,834177.0,829889,868129,6363.4,triton_poi_fused_add_avg_pool2d_elu_mean_mul_rsqrt_sub_unsqueeze_var_view_3
+0.1,57395508,72,797159.8,778161.0,773889,1858467,131186.5,triton_per_fused__unsafe_view_add_addmm_arange_cat_clamp_clone_embedding_expand_mul_native_layer_norm_permute_unsqueeze_view_11
+0.1,56805400,144,394481.9,393217.0,389952,436289,6415.9,triton_poi_fused_clone_permute_10
+0.1,55961782,72,777247.0,774993.5,770241,816513,9512.3,triton_poi_fused__unsafe_view_add_addmm_clone_permute_view_16
+0.1,50350527,360,139862.6,139680.0,137984,176128,2719.6,triton_poi_fused_native_dropout_7
+0.1,45227330,72,628157.4,599793.0,594881,1725347,143700.8,triton_per_fused__unsafe_view_add_addmm_arange_cat_clamp_clone_embedding_expand_mul_native_layer_norm_permute_unsqueeze_view_7
+0.1,44306149,72,615363.2,602705.0,598112,974177,58195.0,triton_per_fused__unsafe_view_add_arange_cat_clamp_clone_embedding_expand_mul_native_layer_norm_permute_unsqueeze_view_5
+0.1,42494652,72,590203.5,589249.0,585409,627681,6736.9,triton_per_fused__unsafe_view_add_addmm_clone_native_layer_norm_permute_view_19
+0.1,42332579,72,587952.5,586993.0,583233,618401,5575.0,triton_per_fused__unsafe_view_add_addmm_clone_native_layer_norm_permute_view_15
+0.1,30213326,72,419629.5,401584.5,398497,778402,72711.2,triton_per_fused_native_layer_norm_12
+0.1,28642086,72,397806.8,396336.0,393408,440640,7597.8,triton_per_fused__unsafe_view_add_addmm_clone_native_layer_norm_permute_view_18
+0.1,27962568,72,388369.0,387089.0,385409,420257,5812.9,triton_per_fused__unsafe_view_add_addmm_clone_native_layer_norm_permute_view_14
+0.0,20876698,3240,6443.4,5280.0,3840,11040,1885.4,"void cublasLt::splitKreduce_kernel<(int)32, (int)16, int, float, float, float, (bool)0, float, float, float, (bool)1, (bool)0, (bool)0>(cublasLt::cublasSplitKParams<T6>, const T4 *, const T9 *, T8 *, T5 *, const T6 *, const T6 *, const T10 *, const T4 *, T10 *, void *, long, T6 *, int *, T6 *, const T6 *, const T6 *, const T6 *, const T6 *)"
+0.0,14182486,72,196979.0,196577.0,195553,205408,1354.4,triton_per_fused__unsafe_view_add_addmm_clone_native_layer_norm_permute_view_17
+0.0,13491155,72,187377.2,186560.0,185409,230336,5279.8,triton_poi_fused_clone_permute_squeeze_view_4
+0.0,7672871,360,21313.5,21280.0,20864,24352,324.2,triton_red_fused__to_copy_add_addmm_div_mean_mul_native_dropout_select_view_26
+0.0,5258021,360,14605.6,14592.0,13792,16288,297.5,triton_red_fused__unsafe_view_add_clone_native_layer_norm_native_layer_norm_backward_permute_slice_sum_view_29
+0.0,5177282,1080,4793.8,5664.0,1696,7552,2078.8,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListMetadata<(int)1>, at::native::<unnamed>::BinaryOpScalarFunctor<float, (int)1, (int)1, (int)0>, std::multiplies<float>, float>(T1, T2, T3...)"
+0.0,4710564,720,6542.4,6640.0,2528,12256,3878.4,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListScalarListMetadata<float, (int)3>, at::native::<unnamed>::PointwiseOpScalarListFunctor<float, (int)3, (int)3, (int)0>, std::divides<float>>(T1, T2, T3...)"
+0.0,4091459,720,5682.6,5760.0,2176,10368,3198.9,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListMetadata<(int)2>, at::native::<unnamed>::TernaryOpScalarFunctor<float, (int)2, (int)2, (int)0>, at::native::LerpFunctor<float>, float>(T1, T2, T3...)"
+0.0,2883236,792,3640.4,3616.0,3488,4320,84.1,"void at::native::reduce_kernel<(int)512, (int)1, at::native::ReduceOp<long, at::native::func_wrapper_t<long, at::native::sum_functor<long, long, long>::operator ()(at::TensorIterator &)::[lambda(long, long) (instance 1)]>, unsigned int, long, (int)4, (int)4>>(T3)"
+0.0,2820706,2160,1305.9,1312.0,1248,1920,32.4,triton_red_fused__to_copy_div_expand_mul_native_dropout_backward_native_layer_norm_backward_select_backward_sum_unsqueeze_view_5
+0.0,2810020,720,3902.8,3936.0,3712,4896,118.7,volta_sgemm_128x32_nt
+0.0,2760257,864,3194.7,3488.0,2400,4800,746.1,"void at::native::reduce_kernel<(int)512, (int)1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator ()(at::TensorIterator &)::[lambda(float, float) (instance 1)]>, unsigned int, float, (int)4, (int)4>>(T3)"
+0.0,2499842,1440,1736.0,1728.0,1664,2144,48.5,triton_poi_fused_randint_12
+0.0,2428354,1440,1686.4,1696.0,1632,2080,40.8,triton_per_fused__unsafe_view_add_clone_permute_select_backward_sum_view_18
+0.0,2421125,1440,1681.3,1664.0,1504,2432,56.6,triton_poi_fused_bernoulli_18
+0.0,2359747,720,3277.4,3536.0,2016,5312,1069.2,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListMetadata<(int)3>, at::native::<unnamed>::PointwiseOpScalarFunctor<float, (int)3, (int)3, (int)0>, std::multiplies<float>, float>(T1, T2, T3...)"
+0.0,2341699,72,32523.6,29632.0,28928,234848,24183.5,triton_red_fused__unsafe_view_add_addmm_clone_mean_permute_select_view_20
+0.0,2055458,720,2854.8,3600.0,1824,5088,870.8,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListMetadata<(int)2>, at::native::<unnamed>::UnaryOpFunctor<float, (int)2, (int)1, (int)1>, at::native::Sqrt<float>>(T1, T2, T3...)"
+0.0,2040738,360,5668.7,5632.0,4736,7040,456.1,triton_poi_fused_index_put_new_zeros_26
+0.0,1970016,360,5472.3,5472.0,5216,6368,82.4,"void at::native::reduce_kernel<(int)512, (int)1, at::native::ReduceOp<float, at::native::ArgMaxOps<float>, unsigned int, long, (int)4, (int)4>>(T3)"
+0.0,1953698,720,2713.5,2992.0,1888,4480,750.5,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListScalarListMetadata<float, (int)1>, at::native::<unnamed>::BinaryOpScalarListFunctor<float, (int)1, (int)1, (int)0>, std::divides<float>>(T1, T2, T3...)"
+0.0,1905442,720,2646.4,2656.0,2272,3360,221.7,triton_poi_fused_index_permute_select_view_9
+0.0,1777443,432,4114.5,4096.0,4000,5056,77.9,volta_sgemm_32x32_sliced1x4_tn
+0.0,1728450,720,2400.6,2560.0,1472,4064,865.6,"void at::native::<unnamed>::multi_tensor_apply_kernel<at::native::<unnamed>::TensorListMetadata<(int)1>, at::native::<unnamed>::BinaryOpScalarFunctor<float, (int)1, (int)1, (int)0>, std::plus<float>, float>(T1, T2, T3...)"
+0.0,1719360,360,4776.0,4768.0,4544,5920,111.8,volta_sgemm_64x32_sliced1x4_nn
+0.0,1710275,1584,1079.7,1120.0,928,1472,92.5,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float>>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,1542114,720,2141.8,2128.0,1728,2784,299.6,triton_poi_fused_clone_permute_view_14
+0.0,1343203,792,1696.0,1920.0,1344,2400,295.9,"void at::native::unrolled_elementwise_kernel<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::DivFunctor<float>>, std::array<char *, (unsigned long)3>, (int)4, TrivialOffsetCalculator<(int)2, unsigned int>, TrivialOffsetCalculator<(int)1, unsigned int>, at::native::memory::LoadWithCast<(int)2>, at::native::memory::StoreWithCast<(int)1>>(int, T1, T2, T4, T5, T6, T7)"
+0.0,1236386,720,1717.2,1696.0,1632,2112,58.5,triton_poi_fused_bernoulli_13
+0.0,1209377,792,1527.0,1536.0,1248,2016,43.4,"void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 3)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(long) (instance 1)], std::array<char *, (unsigned long)2>, (int)4, TrivialOffsetCalculator<(int)1, unsigned int>, TrivialOffsetCalculator<(int)1, unsigned int>, at::native::memory::LoadWithCast<(int)1>, at::native::memory::StoreWithCast<(int)1>>(int, T1, T2, T4, T5, T6, T7)"
+0.0,1035841,432,2397.8,2432.0,2080,3008,135.9,"void at::native::<unnamed>::nll_loss_forward_reduce_cuda_kernel_2d<float, float, long>(T1 *, T1 *, const T1 *, const T3 *, const T1 *, bool, long, long, long, long)"
+0.0,971714,360,2699.2,2736.0,2400,3488,168.7,triton_poi_fused_13
+0.0,966690,720,1342.6,1344.0,1280,1664,44.5,triton_per_fused_sum_view_46
+0.0,944289,360,2623.0,2624.0,2464,3136,60.5,triton_red_fused_mul_native_layer_norm_sum_view_34
+0.0,913282,792,1153.1,1152.0,1088,2976,71.7,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::<unnamed>::masked_fill_kernel(at::TensorIterator &, const c10::Scalar &)::[lambda() (instance 1)]::operator ()() const::[lambda() (instance 7)]::operator ()() const::[lambda(float, bool) (instance 1)], std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,911777,720,1266.4,1248.0,1216,1568,28.6,triton_per_fused_gelu_gelu_backward_native_dropout_backward_sum_view_8
+0.0,909953,432,2106.4,2080.0,1984,2848,109.0,"void at::native::<unnamed>::distribution_elementwise_grid_stride_kernel<unsigned long, (int)2, void at::native::templates::cuda::random_from_to_kernel<at::CUDAGeneratorImpl *>(at::TensorIteratorBase &, unsigned long, long, T1)::[lambda() (instance 1)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(curandStatePhilox4_32_10 *) (instance 1)], void at::native::<unnamed>::distribution_nullary_kernel<long, unsigned long, ulonglong2, at::CUDAGeneratorImpl *, void at::native::templates::cuda::random_from_to_kernel<at::CUDAGeneratorImpl *>(at::TensorIteratorBase &, unsigned long, long, T1)::[lambda() (instance 1)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(curandStatePhilox4_32_10 *) (instance 1)], void at::native::templates::cuda::random_from_to_kernel<at::CUDAGeneratorImpl *>(at::TensorIteratorBase &, unsigned long, long, T1)::[lambda() (instance 1)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(unsigned long) (instance 1)]>(at::TensorIteratorBase &, T4, const T5 &, T6)::[lambda(int, unsigned long) (instance 1)]>(long, at::PhiloxCudaState, T3, T4)"
+0.0,810304,792,1023.1,1024.0,992,1312,30.0,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::neg_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 2)]::operator ()() const::[lambda() (instance 7)]::operator ()() const::[lambda(float) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,786881,360,2185.8,2176.0,2112,2720,46.0,triton_per_fused__to_copy_add_addmm_div_mean_mul_native_dropout_native_layer_norm_native_layer_norm_backward_select_view_27
+0.0,786496,360,2184.7,2176.0,2144,2720,46.2,triton_per_fused_native_layer_norm_backward_2
+0.0,771233,360,2142.3,2112.0,2048,2560,68.2,triton_per_fused_mul_sub_sum_view_48
+0.0,751169,720,1043.3,1104.0,800,1440,214.9,triton_poi_fused_index_put_new_zeros_22
+0.0,676704,720,939.9,928.0,896,1184,30.9,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<float>, std::array<char *, (unsigned long)1>>(int, T2, T3)"
+0.0,616352,360,1712.1,1696.0,1664,2112,33.5,triton_per_fused_gelu_gelu_backward_mm_sum_39
+0.0,595232,360,1653.4,1632.0,1568,1952,70.3,triton_poi_fused_zeros_11
+0.0,588864,360,1635.7,1632.0,1568,1888,41.3,triton_per_fused_mul_native_layer_norm_native_layer_norm_backward_view_35
+0.0,580833,360,1613.4,1600.0,1568,1984,39.4,"void at::native::<unnamed>::nll_loss_backward_reduce_cuda_kernel_2d<float, long>(T1 *, const T1 *, const T2 *, const T1 *, const T1 *, bool, int, int, long, long)"
+0.0,556513,360,1545.9,1536.0,1472,1888,34.9,"void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float>>(at::TensorIteratorBase &, const T1 &)::[lambda(int) (instance 1)]>(int, T3)"
+0.0,525795,432,1217.1,1216.0,1152,1792,47.2,"void cask__5x_cudnn::computeOffsetsKernel<(bool)0, (bool)0>(cask__5x_cudnn::ComputeOffsetsParams)"
+0.0,507168,432,1174.0,1152.0,1120,2528,108.5,"void <unnamed>::softmax_warp_forward<float, float, float, (int)2, (bool)1, (bool)0>(T2 *, const T1 *, int, int, int, const bool *, int, bool)"
+0.0,506241,432,1171.9,1184.0,1120,1504,29.5,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::AUnaryFunctor<long, long, bool, at::native::<unnamed>::CompareEqFunctor<long>>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,500385,360,1390.0,1376.0,1312,1536,32.4,"void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 3)]::operator ()() const::[lambda() (instance 7)]::operator ()() const::[lambda(float) (instance 1)]>(at::TensorIteratorBase &, const T1 &)::[lambda(int) (instance 1)]>(int, T3)"
+0.0,495712,360,1377.0,1376.0,1312,1696,46.8,triton_per_fused_mul_native_layer_norm_5
+0.0,491521,360,1365.3,1376.0,1312,1696,36.8,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::BinaryFunctor<long, long, bool, at::native::<unnamed>::CompareEqFunctor<long>>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,489537,360,1359.8,1376.0,1312,1696,27.2,triton_per_fused_mul_native_layer_norm_native_layer_norm_backward_view_36
+0.0,484416,432,1121.3,1120.0,1056,1376,27.3,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::bitwise_not_kernel_cuda(at::TensorIteratorBase &)::[lambda(bool) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,479169,432,1109.2,1088.0,1056,1504,63.3,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::CUDAFunctor_add<float>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,470784,360,1307.7,1312.0,1248,1664,27.8,triton_red_fused__unsafe_view_add_clone_native_dropout_backward_native_layer_norm_native_layer_norm_backward_permute_slice_sum_view_41
+0.0,454434,360,1262.3,1248.0,1216,1504,33.8,triton_poi_fused_gelu_4
+0.0,437857,360,1216.3,1216.0,1184,1536,33.7,triton_per_fused_native_layer_norm_backward_1
+0.0,436962,360,1213.8,1184.0,1088,1536,60.8,triton_poi_fused_add_arange_clamp_mul_view_6
+0.0,430048,360,1194.6,1184.0,1152,1536,31.1,triton_per_fused__unsafe_view_add_clone_native_layer_norm_native_layer_norm_backward_permute_slice_sum_view_30
+0.0,410114,360,1139.2,1120.0,1024,1440,32.0,triton_per_fused_sum_0
+0.0,406208,360,1128.4,1120.0,1088,1408,25.7,triton_per_fused_sum_38
+0.0,400544,360,1112.6,1120.0,1056,1376,29.6,"void <unnamed>::softmax_warp_backward<float, float, float, (int)2, (bool)1, (bool)0>(T2 *, const T1 *, const T1 *, int, int, int, const bool *)"
+0.0,349346,216,1617.3,1696.0,1376,1856,159.5,triton_poi_fused_cuda_attn_packed_fwd_randint_view_6
+0.0,339936,360,944.3,928.0,896,1184,23.2,triton_poi_fused_mm_37
+0.0,308960,360,858.2,864.0,800,1088,23.0,triton_poi_fused_embedding_dense_backward_31
+0.0,209504,72,2909.8,2912.0,2496,3136,104.5,triton_poi_fused_index_permute_randint_select_view_8
+0.0,160450,72,2228.5,2208.0,2176,2336,34.9,triton_per_fused__unsafe_view_add_addmm_clone_mean_native_layer_norm_permute_select_view_21
+0.0,144448,72,2006.2,2016.0,1920,2080,28.7,triton_per_fused_mul_native_layer_norm_1
+0.0,112128,72,1557.3,1536.0,1504,1728,47.1,triton_poi_fused_index_permute_randint_select_view_9
+0.0,103136,72,1432.4,1440.0,1376,1536,36.6,triton_poi_fused_addmm_gelu_0
+0.0,85888,72,1192.9,1184.0,1152,1376,37.3,"void <unnamed>::softmax_warp_forward<float, float, float, (int)2, (bool)0, (bool)0>(T2 *, const T1 *, int, int, int, const bool *, int, bool)"

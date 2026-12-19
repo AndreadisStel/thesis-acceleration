@@ -1,0 +1,15 @@
+GPU: NVIDIA GeForce GTX 1660  torch 2.11.0+cu126  batch=64  dropout=0.25  compiled  FP32
+
+== spatial: 5504 sequences x 23 tokens, bias=no
+implementation     fwd ms  fwd+bwd ms  peak MiB  max diff
+cuda                 4.36       14.04       288   0.0e+00
+cuda packed          3.77       10.71       280   0.0e+00
+
+== temporal: 1472 sequences x 86 tokens, bias=yes
+implementation     fwd ms  fwd+bwd ms  peak MiB  max diff
+triton               8.18       27.67       280   0.0e+00
+triton packed v0     7.55       31.21       280   0.0e+00
+triton packed v1     7.82       30.90       311   0.0e+00
+triton packed v2     7.64       29.94       342   0.0e+00
+triton packed v3     7.59       29.21       373   0.0e+00
+

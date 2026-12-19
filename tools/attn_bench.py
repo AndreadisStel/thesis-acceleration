@@ -5,8 +5,8 @@ Exact shapes of one training step at batch 64, FP32, attention dropout 0.25:
   temporal  1,472 sequences of 86 tokens, learnable [4, 86, 86] bias
 
 Implementations: sdpa (PyTorch's choice), sdpa:<BACKEND> (forced), math,
-math+compile, triton (triton_short_attn.py). Max error is against the math
-path in float64, dropout off.
+math+compile, triton (triton_short_attn.py), cuda (cuda_short_attn.py,
+spatial only). Max error is against the math path in float64, dropout off.
 
   cd ~/projects/eeg-mi-thesis-code
   uv run python ~/projects/thesis-acceleration/tools/attn_bench.py
@@ -28,14 +28,19 @@ H, HD = 4, 16
 N_ROWS, T_PRIME = 23, 86   # 22 electrodes + CLS row, time steps after the conv front end
 
 
-def make_inputs(kind: str, batch: int, device: str, seed: int = 0):
+def make_inputs(kind: str, batch: int, device: str, seed: int = 0, layout: str = "contiguous"):
     g = torch.Generator(device=device).manual_seed(seed)
     if kind == "spatial":
         n, length, with_bias = batch * T_PRIME, N_ROWS, False
     else:
         n, length, with_bias = batch * N_ROWS, T_PRIME, True
-    q, k, v = (torch.randn(n, H, length, HD, device=device, generator=g).requires_grad_()
-               for _ in range(3))
+    if layout == "model":
+        # As in the model: q, k, v are strided views of one [n, L, 3, H, Hd] projection.
+        qkv = torch.randn(n, length, 3, H, HD, device=device, generator=g).permute(2, 0, 3, 1, 4)
+        q, k, v = (t.detach().requires_grad_() for t in qkv)
+    else:
+        q, k, v = (torch.randn(n, H, length, HD, device=device, generator=g).requires_grad_()
+                   for _ in range(3))
     bias = (0.1 * torch.randn(H, length, length, device=device, generator=g)).requires_grad_() \
         if with_bias else None
     grad_out = torch.randn(n, H, length, HD, device=device, generator=g)
@@ -56,6 +61,8 @@ def build_impls():
     impls["math+compile"] = torch.compile(math_attention, dynamic=False)
     from triton_short_attn import triton_attention
     impls["triton"] = triton_attention
+    from cuda_short_attn import cuda_attention
+    impls["cuda"] = cuda_attention
     return impls
 
 
@@ -99,20 +106,22 @@ def main() -> None:
     ap.add_argument("--warmup", type=int, default=10)
     ap.add_argument("--iters", type=int, default=30)
     ap.add_argument("--only", default="", help="comma list of implementations to run")
+    ap.add_argument("--layout", choices=["contiguous", "model"], default="contiguous",
+                    help="q, k, v as separate tensors, or as strided views like in the model")
     args = ap.parse_args()
 
     assert torch.cuda.is_available(), "needs a CUDA GPU"
     name = torch.cuda.get_device_name(0)
     cap = torch.cuda.get_device_capability(0)
     print(f"GPU: {name}  sm_{cap[0]}{cap[1]}  torch {torch.__version__}  "
-          f"batch={args.batch}  dropout={args.dropout}  FP32\n")
+          f"batch={args.batch}  dropout={args.dropout}  layout={args.layout}  FP32\n")
 
     impls = build_impls()
     if args.only:
         impls = {k: v for k, v in impls.items() if k in args.only.split(",")}
 
     for kind in ("spatial", "temporal"):
-        inputs = make_inputs(kind, args.batch, "cuda")
+        inputs = make_inputs(kind, args.batch, "cuda", layout=args.layout)
         q, k, v, bias, grad_out = inputs
         n, _, length, _ = q.shape
         attn_mb = n * H * length * length * 4 / 2**20

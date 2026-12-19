@@ -1,0 +1,26 @@
+L=23 bias=False  max abs err out/dq/dk/dv: 2.4e-07 4.8e-07 4.8e-07 4.8e-07
+  dropout grad check: autograd 0.0801  finite diff 0.0800
+  packed (bwd variant 0): max abs err out/dqkv: 3.6e-07 4.8e-07
+  packed (bwd variant 1): max abs err out/dqkv: 3.6e-07 4.8e-07
+  packed (bwd variant 2): max abs err out/dqkv: 3.6e-07 4.8e-07
+  packed (bwd variant 3): max abs err out/dqkv: 3.6e-07 4.8e-07
+L=86 bias=True  max abs err out/dq/dk/dv/dbias: 4.8e-07 4.2e-07 4.5e-07 3.6e-07 6.0e-07
+  dropout grad check: autograd 0.5477  finite diff 0.5476
+  packed (bwd variant 0): max abs err out/dqkv/dbias: 4.2e-07 6.0e-07 6.0e-07
+  packed (bwd variant 1): max abs err out/dqkv/dbias: 4.2e-07 6.0e-07 4.8e-07
+  packed (bwd variant 2): max abs err out/dqkv/dbias: 4.2e-07 6.0e-07 4.8e-07
+  packed (bwd variant 3): max abs err out/dqkv/dbias: 4.2e-07 6.0e-07 5.4e-07
+L=86 bias=False  max abs err out/dq/dk/dv: 6.0e-07 6.0e-07 6.6e-07 3.0e-07
+  dropout grad check: autograd 0.0381  finite diff 0.0381
+  packed (bwd variant 0): max abs err out/dqkv: 8.3e-07 6.0e-07
+  packed (bwd variant 1): max abs err out/dqkv: 8.3e-07 6.0e-07
+  packed (bwd variant 2): max abs err out/dqkv: 8.3e-07 6.0e-07
+  packed (bwd variant 3): max abs err out/dqkv: 8.3e-07 6.0e-07
+L=40 bias=True  max abs err out/dq/dk/dv/dbias: 2.4e-07 4.8e-07 4.8e-07 4.8e-07 7.2e-07
+  dropout grad check: autograd -0.5127  finite diff -0.5129
+  packed (bwd variant 0): max abs err out/dqkv/dbias: 2.4e-07 6.6e-07 5.4e-07
+  packed (bwd variant 1): max abs err out/dqkv/dbias: 2.4e-07 6.6e-07 6.0e-07
+  packed (bwd variant 2): max abs err out/dqkv/dbias: 2.4e-07 6.6e-07 6.0e-07
+  packed (bwd variant 3): max abs err out/dqkv/dbias: 2.4e-07 6.6e-07 6.0e-07
+PASS (worst 8.3e-07)
+torch.compile fullgraph: OK

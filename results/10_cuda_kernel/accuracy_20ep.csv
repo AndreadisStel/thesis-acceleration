@@ -1,0 +1,4 @@
+attn,seed,epochs,test_acc,test_kappa,best_val_acc,best_val_loss,test_acc_loss_selected,thesis_commit
+cuda,0,20,0.5903,0.4537,0.5273,1.1845,0.6042,72bcb99
+cuda,1,20,0.5903,0.4537,0.5690,1.1681,0.5903,72bcb99
+cuda,2,20,0.5712,0.4282,0.5404,1.1514,0.5712,72bcb99

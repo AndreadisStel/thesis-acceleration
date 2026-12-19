@@ -1,0 +1,12 @@
+GPU: NVIDIA GeForce GTX 1660  sm_75  torch 2.11.0+cu126  batch=64  dropout=0.25  layout=contiguous  FP32
+
+== spatial: 5504 sequences x 23 tokens, bias=no  (one L x L attention matrix in FP32 = 44 MiB)
+implementation     fwd ms  fwd+bwd ms  peak MiB   max err
+triton               2.17        6.30       129   1.9e-06
+cuda                 2.22        4.91       128   2.3e-06
+
+== temporal: 1472 sequences x 86 tokens, bias=yes  (one L x L attention matrix in FP32 = 166 MiB)
+implementation     fwd ms  fwd+bwd ms  peak MiB   max err
+triton               5.69       18.45       128   1.9e-05
+cuda                    not supported   (cuda kernel: no bias and L <= 32 only)
+
