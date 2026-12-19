@@ -117,7 +117,7 @@ def main() -> None:
     ap.add_argument("--tf32", choices=["default", "on", "off"], default="default",
                     help="TF32 for matmuls and cuDNN convolutions (Ampere+); "
                          "default keeps PyTorch's defaults, as in the thesis runs")
-    ap.add_argument("--compile", choices=["none", "default", "max-autotune"], default="none",
+    ap.add_argument("--compile", choices=["none", "default", "reduce-overhead", "max-autotune"], default="none",
                     help="torch.compile the model's forward")
     ap.add_argument("--attn", choices=["sdpa", "math", "triton-spatial", "triton-math", "triton"], default="sdpa",
                     help="attention implementation (tools/attention_patch.py)")
