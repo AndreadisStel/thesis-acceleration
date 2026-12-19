@@ -8,7 +8,7 @@ Run from the thesis repo root, so its relative paths resolve:
 
   cd ~/projects/eeg-mi-thesis-code
   uv run python ~/projects/thesis-acceleration/tools/profile_thesis.py \
-      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] [--attn math|triton-math|triton] -- \
+      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] [--attn math|triton-math|triton|cuda] -- \
       --config configs/loso/fst_lap_band_sfirst.yaml --loso-fold 1 \
       --batch-size 64 --epochs 2 --tracking none
 
@@ -119,7 +119,7 @@ def main() -> None:
                          "default keeps PyTorch's defaults, as in the thesis runs")
     ap.add_argument("--compile", choices=["none", "default", "max-autotune"], default="none",
                     help="torch.compile the model's forward")
-    ap.add_argument("--attn", choices=["sdpa", "math", "triton-spatial", "triton-math", "triton"], default="sdpa",
+    ap.add_argument("--attn", choices=["sdpa", "math", "triton-spatial", "triton-math", "triton", "cuda"], default="sdpa",
                     help="attention implementation (tools/attention_patch.py)")
     ap.add_argument("trainer_args", nargs=argparse.REMAINDER,
                     help="arguments for train_baseline.py, after --")

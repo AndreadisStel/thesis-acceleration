@@ -9,6 +9,7 @@ that calls the selected attention function. Modes:
                   attention (no bias); temporal attention stays on sdpa
   triton-math     Triton kernel for the spatial attention, math for temporal
   triton          Triton kernels for both (tiled kernel for temporal)
+  cuda            CUDA kernel (cuda_short_attn.py) for spatial, tiled Triton for temporal
 
 Both compute softmax(q k^T / sqrt(d) + bias), dropout, @ v; only the kernels
 and the dropout random numbers differ.
@@ -20,7 +21,7 @@ import math
 import torch
 import torch.nn.functional as F
 
-MODES = ("sdpa", "math", "triton-spatial", "triton-math", "triton")
+MODES = ("sdpa", "math", "triton-spatial", "triton-math", "triton", "cuda")
 
 
 def math_attention(q, k, v, bias=None, dropout_p: float = 0.0):
@@ -52,11 +53,14 @@ def install(mode: str) -> None:
         from triton_short_attn import triton_attention
 
         temporal = {"triton-spatial": sdpa_attention, "triton-math": math_attention,
-                    "triton": triton_attention}[mode]
+                    "triton": triton_attention, "cuda": triton_attention}[mode]
+        spatial = triton_attention
+        if mode == "cuda":
+            from cuda_short_attn import cuda_attention as spatial
 
         def attention(q, k, v, bias, dropout_p):
             # Spatial attention is the call without a bias.
-            fn = triton_attention if bias is None else temporal
+            fn = spatial if bias is None else temporal
             return fn(q, k, v, bias, dropout_p=dropout_p)
 
     def forward(self, x, bias=None, values=None):

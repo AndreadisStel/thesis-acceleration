@@ -1,0 +1,11 @@
+L=23  max abs err out/dq/dk/dv: 6.0e-07 4.2e-07 6.0e-07 9.5e-07
+  dropout grad check: autograd -0.1004  finite diff -0.1005
+  dropout output mean (expect ~1.000): 1.000
+L=32  max abs err out/dq/dk/dv: 4.8e-07 5.4e-07 4.8e-07 3.6e-07
+  dropout grad check: autograd 0.3935  finite diff 0.3935
+  dropout output mean (expect ~1.000): 1.000
+L=7  max abs err out/dq/dk/dv: 3.6e-07 4.8e-07 3.9e-07 6.0e-07
+  dropout grad check: autograd 0.6170  finite diff 0.6170
+  dropout output mean (expect ~1.000): 1.000
+PASS (worst 9.5e-07)
+torch.compile fullgraph: OK
