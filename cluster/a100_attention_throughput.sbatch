@@ -11,7 +11,7 @@
 
 # Attention paths, CUDA graphs and concurrent runs on one A100.
 #   Part A: attention implementation, compiled, batch 256: FP32 (sdpa, math,
-#           triton-math, triton) and BF16 (sdpa, math). 2 epochs each.
+#           triton-math, triton, cuda, packed) and BF16 (sdpa, math). 2 epochs each.
 #   Part B: CUDA graphs (--compile reduce-overhead), b256 BF16, sdpa.
 #   Part C: 1, 2 and 4 training runs at once on the same GPU (b256 BF16 +
 #           compile, different seeds, 5 epochs); total throughput from the
@@ -53,6 +53,8 @@ run fp32_sdpa         "--compile default --attn sdpa"                   2
 run fp32_math         "--compile default --attn math"                   2
 run fp32_triton_math  "--compile default --attn triton-math"            2
 run fp32_triton       "--compile default --attn triton"                 2
+run fp32_cuda         "--compile default --attn cuda"                   2
+run fp32_packed       "--compile default --attn packed"                 2
 run bf16_sdpa         "--amp bf16 --compile default --attn sdpa"        2
 run bf16_math         "--amp bf16 --compile default --attn math"        2
 
