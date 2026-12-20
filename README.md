@@ -1,6 +1,6 @@
 # thesis-acceleration
 
-Speeding up the training of my diploma-thesis model, a spatial-temporal transformer for EEG motor-imagery decoding, one measured change at a time. Every step has a prediction written before measuring, an Nsight Systems profile, and an accuracy check, so a speedup never costs results.
+Speeding up the training of my diploma-thesis model ([eeg-mi-thesis-code](https://github.com/AndreadisStel/eeg-mi-thesis-code)), a spatial-temporal transformer for EEG motor-imagery decoding, one measured change at a time. Every step has a prediction written before measuring, an Nsight Systems profile, and an accuracy check, so a speedup never costs results.
 
 **GTX 1660 (6 GB, no Tensor Cores): 107.1 s → 46.6 s per epoch, 2.30x faster, 21% less memory, accuracy unchanged.**
 On an A100: BF16 + `torch.compile` trains a full fold in ~11.5 min instead of ~23. For scale, the optimised GTX 1660 epoch (~49 s with validation) is 2.5x the A100's with the original code (19.7 s).
