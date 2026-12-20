@@ -34,7 +34,7 @@ A100-SXM4-40GB, fold 1, epoch 2:
 | 3 | Number formats | TF32 1.18x, BF16 1.22x, FP16 1.39x at batch 64; matmuls alone 8-18x | [03](results/03_a100_precision.md) |
 | 5 | `torch.compile` + BF16, full 75-epoch fold | 1.99x per epoch at batch 256, test accuracy 0.597 vs 0.609 (one seed) | [05](results/05_a100_compile.md) |
 
-Accuracy, fold 1, 20 epochs, 3 seeds (test accuracy): SDPA 0.601 ± 0.042, math 0.584 ± 0.021, Triton 0.591 ± 0.027 and 0.617 ± 0.028, CUDA 0.584 ± 0.011. All within one standard deviation of each other.
+Accuracy, fold 1, 20 epochs, 3 seeds (test accuracy): SDPA 0.601 ± 0.042, math 0.584 ± 0.021, Triton custom op (8) 0.591 ± 0.027, tiled Triton (9) 0.617 ± 0.028, CUDA (10) 0.584 ± 0.011. The packed path (11) gives bit-identical results to 10. All within one standard deviation of each other.
 
 ## What made the difference
 

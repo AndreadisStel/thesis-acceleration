@@ -4,10 +4,10 @@ One warp per (sequence, head), one thread per query row, so a 23-token
 sequence uses 23 of 32 lanes and no 32 x 32 tile is padded. Every tensor is
 read and written through strides, so the packed variant takes the qkv
 projection's output and returns its gradient in that layout, with no permute
-copies around the op. The warp copies
-the sequence's q, k, v (and in the backward dO, O) into shared memory
-together, so global loads and stores stay coalesced for strided inputs; each
-thread then keeps its row of scores in registers. The backward runs two
+copies around the op. The warp copies the sequence's q, k, v (and in the
+backward dO, O) into shared memory together, so global loads and stores stay
+coalesced for strided inputs; each thread then keeps its row of scores in
+registers. The backward runs two
 passes over the same shared-memory data: thread = query row for dq, then
 thread = key row for dk and dv, so no cross-thread sums or atomics.
 
