@@ -73,7 +73,7 @@ All within one standard deviation: no accuracy cost. Wall time of the 20-epoch r
 
 ## Status
 
-`--attn triton-math` is the best measured setting on the GTX 1660.
+At this point `--attn triton-math` was the best measured setting on the GTX 1660.
 
 ## Next
 

@@ -89,7 +89,7 @@ All within one standard deviation of each other: no accuracy cost. Wall time of 
 
 ## Status
 
-`--attn cuda` (CUDA spatial, tiled Triton temporal) is the best measured setting on the GTX 1660: 48.4 s per epoch, 2.21x faster than eager FP32, 1.66 GiB peak.
+At this point `--attn cuda` (CUDA spatial, tiled Triton temporal) was the best measured setting on the GTX 1660: 48.4 s per epoch, 2.21x faster than eager FP32, 1.66 GiB peak.
 
 ## Next
 

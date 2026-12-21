@@ -82,7 +82,7 @@ All within one standard deviation: no accuracy cost. Wall time of the 20-epoch r
 
 ## Status
 
-`--attn triton` is the best measured setting on the GTX 1660: 2.18x faster per epoch than eager FP32 and 30% less memory than experiment 8.
+At this point `--attn triton` was the best measured setting on the GTX 1660: 2.18x faster per epoch than eager FP32 and 30% less memory than experiment 8.
 
 ## Next
 

@@ -10,7 +10,7 @@ Each experiment changes one thing and has its own write-up: the prediction writt
 | 4 | `torch.compile` on the GTX 1660 | [04_compile.md](04_compile.md) |
 | 5 | `torch.compile` + BF16 on an A100, full-fold accuracy | [05_a100_compile.md](05_a100_compile.md) |
 | 6 | Attention as matmul + softmax for short sequences | [06_attention_math.md](06_attention_math.md) |
-| 7 | Custom Triton attention kernel (work in progress) | [07_triton_kernel.md](07_triton_kernel.md) |
+| 7 | Custom Triton attention kernel, first integration | [07_triton_kernel.md](07_triton_kernel.md) |
 | 8 | Triton kernel as a custom op, math path for temporal attention | [08_triton_custom_op.md](08_triton_custom_op.md) |
 | 9 | Tiled Triton kernel for the temporal attention | [09_triton_tiled.md](09_triton_tiled.md) |
 | 10 | CUDA kernel for the spatial attention | [10_cuda_kernel.md](10_cuda_kernel.md) |

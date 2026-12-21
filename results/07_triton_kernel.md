@@ -1,6 +1,6 @@
 # 7. A Triton kernel for short attention: 2x faster in isolation, not yet end to end
 
-*Work in progress.*
+*First integration of the kernel. Experiments 8 and 9 fix the two problems found here.*
 
 ## Idea
 
@@ -70,7 +70,7 @@ The spatial kernel itself takes 4.9 s per epoch (forward 1.9 s, backward 3.1 s).
 
 ## Status
 
-The kernel is correct and fast for the 23-token case; the way it is integrated loses that gain. Not used as the default; `--attn math` stays the best measured setting.
+The kernel is correct and fast for the 23-token case; the way it is integrated loses that gain. At this point `--attn math` remained the best measured setting.
 
 ## Next
 
