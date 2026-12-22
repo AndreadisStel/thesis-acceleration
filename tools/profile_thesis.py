@@ -8,12 +8,14 @@ Run from the thesis repo root, so its relative paths resolve:
 
   cd ~/projects/eeg-mi-thesis-code
   uv run python ~/projects/thesis-acceleration/tools/profile_thesis.py \
-      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] [--attn math|triton-math|triton|cuda|packed] -- \
+      [--capture-epoch 2] [--amp fp16|bf16] [--tf32 on|off] [--compile default] [--attn math|triton-math|triton|cuda|packed] \
+      [--loader-workers 4] -- \
       --config configs/loso/fst_lap_band_sfirst.yaml --loso-fold 1 \
       --batch-size 64 --epochs 2 --tracking none
 
 --capture-epoch N calls cudaProfilerStart/Stop around epoch N (training and
 validation); use it with `nsys profile --capture-range=cudaProfilerApi`.
+--loader-workers N overrides the trainer's DataLoader num_workers (it uses 0).
 """
 from __future__ import annotations
 
@@ -108,6 +110,35 @@ def install_amp(trainer, epoch: dict, dtype: torch.dtype) -> None:
         setattr(trainer, name, under_autocast)
 
 
+def install_loader(trainer, workers: int) -> None:
+    """Give the trainer's DataLoaders an NVTX range per batch and, if workers >= 0,
+    that many worker processes (kept alive across epochs, batches prefetched)."""
+    from torch.utils.data import DataLoader
+
+    class InstrumentedDataLoader(DataLoader):
+        def __init__(self, *a, **kw):
+            if workers >= 0:
+                kw["num_workers"] = workers
+                if workers > 0:
+                    kw["persistent_workers"] = True
+                    kw["prefetch_factor"] = 4
+            super().__init__(*a, **kw)
+
+        def __iter__(self):
+            it = super().__iter__()
+            while True:
+                nvtx.range_push("data")
+                try:
+                    batch = next(it)
+                except StopIteration:
+                    return
+                finally:
+                    nvtx.range_pop()
+                yield batch
+
+    trainer.DataLoader = InstrumentedDataLoader
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--capture-epoch", type=int, default=0,
@@ -121,6 +152,8 @@ def main() -> None:
                     help="torch.compile the model's forward")
     ap.add_argument("--attn", choices=["sdpa", "math", "triton-spatial", "triton-math", "triton", "cuda", "packed"], default="sdpa",
                     help="attention implementation (tools/attention_patch.py)")
+    ap.add_argument("--loader-workers", type=int, default=-1,
+                    help="DataLoader worker processes for training and validation (-1 = trainer's 0)")
     ap.add_argument("trainer_args", nargs=argparse.REMAINDER,
                     help="arguments for train_baseline.py, after --")
     args = ap.parse_args()
@@ -130,6 +163,7 @@ def main() -> None:
         torch.backends.cuda.matmul.allow_tf32 = args.tf32 == "on"
         torch.backends.cudnn.allow_tf32 = args.tf32 == "on"
     print(f"[profile] GPU: {torch.cuda.get_device_name(0)}  amp={args.amp}  compile={args.compile}  attn={args.attn}  "
+          f"loader_workers={args.loader_workers}  "
           f"tf32_matmul={torch.backends.cuda.matmul.allow_tf32}  "
           f"tf32_cudnn={torch.backends.cudnn.allow_tf32}  torch={torch.__version__}", flush=True)
 
@@ -143,6 +177,8 @@ def main() -> None:
     tb.CHECKPOINT_DIR = SCRATCH / "checkpoints"
     tb._RESULTS_DIR = SCRATCH / "results"
     trainer.AUDIT_DIR = SCRATCH / "leakage_audit"
+
+    install_loader(trainer, args.loader_workers)
 
     epoch = {"n": 0}
 
