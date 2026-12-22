@@ -154,7 +154,7 @@ def _bwd_kernel(
             tl.store(DV + base, dv, mask=row_ok[:, None])
 
     if HAS_BIAS:
-        tl.atomic_add(DB + h * L * L + rows[:, None] * L + cols[None, :], dbias, mask=lmask)
+        tl.atomic_add(DB + h * L * L + rows[:, None] * L + cols[None, :], dbias, mask=lmask, sem="relaxed")
 
 
 @triton.jit
@@ -222,6 +222,8 @@ def _bwd_tiled_kernel(
 ):
     # One program per key tile j and chunk of sequences. dk and dv for tile j are
     # complete after the loop over query tiles; dq gets one atomic add per key tile.
+    # The sums are only read after the kernel, so relaxed atomics are enough; the default
+    # (acq_rel) adds a memory barrier and an L1 invalidation around every atomic.
     j = tl.program_id(0)
     pid_n = tl.program_id(1)
     h = tl.program_id(2)
@@ -276,7 +278,8 @@ def _bwd_tiled_kernel(
                 dv += tl.dot(tl.trans(pd), do, input_precision="ieee")
                 dk += tl.dot(tl.trans(ds), q, input_precision="ieee")
                 tl.atomic_add(DQ + n * sdn + h * sdh + rows[:, None] * sdl + dd[None, :],
-                              tl.dot(ds, k, input_precision="ieee") * scale, mask=row_ok[:, None])
+                              tl.dot(ds, k, input_precision="ieee") * scale, mask=row_ok[:, None],
+                              sem="relaxed")
 
             g = n * sgn + h * sgh + cols[:, None] * sgl + dd[None, :]
             tl.store(DK + g, dk * scale, mask=col_ok[:, None])
@@ -287,7 +290,7 @@ def _bwd_tiled_kernel(
             rows = i * BM + tl.arange(0, BM)
             lmask = (rows < L)[:, None] & col_ok[None, :]
             db = db0 if i == 0 else (db1 if i == 1 else db2)
-            tl.atomic_add(DB + h * L * L + rows[:, None] * L + cols[None, :], db, mask=lmask)
+            tl.atomic_add(DB + h * L * L + rows[:, None] * L + cols[None, :], db, mask=lmask, sem="relaxed")
 
 def _check(q, k, v):
     assert q.dtype == torch.float32, "FP32 only"
