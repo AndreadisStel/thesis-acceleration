@@ -150,7 +150,9 @@ def main() -> None:
                          "default keeps PyTorch's defaults, as in the thesis runs")
     ap.add_argument("--compile", choices=["none", "default", "reduce-overhead", "max-autotune"], default="none",
                     help="torch.compile the model's forward")
-    ap.add_argument("--attn", choices=["sdpa", "math", "triton-spatial", "triton-math", "triton", "cuda", "packed"], default="sdpa",
+    ap.add_argument("--attn", default="sdpa",
+                    choices=["sdpa", "math", "math-spatial", "triton-spatial", "triton-math", "triton", "cuda",
+                             "packed", "packed-math"],
                     help="attention implementation (tools/attention_patch.py)")
     ap.add_argument("--loader-workers", type=int, default=-1,
                     help="DataLoader worker processes for training and validation (-1 = trainer's 0)")

@@ -5,6 +5,7 @@ that calls the selected attention function. Modes:
 
   sdpa            F.scaled_dot_product_attention, as in the thesis code
   math            matmul -> softmax -> dropout -> matmul, written out
+  math-spatial    math for the spatial attention, sdpa for the temporal
   triton-spatial  Triton kernel (triton_short_attn.py) for the spatial
                   attention (no bias); temporal attention stays on sdpa
   triton-math     Triton kernel for the spatial attention, math for temporal
@@ -15,9 +16,11 @@ that calls the selected attention function. Modes:
                   layers' layouts, so no permute copies surround it. The temporal
                   attention stays on the separate-tensor path: its tiled backward
                   is slower on the packed layout than the copies it would save.
+  packed-math     packed CUDA kernel for spatial, math for temporal
 
 Both compute softmax(q k^T / sqrt(d) + bias), dropout, @ v; only the kernels
-and the dropout random numbers differ.
+and the dropout random numbers differ. The Triton and CUDA kernels are FP32
+only: under autocast their inputs are cast to FP32 and the output cast back.
 """
 from __future__ import annotations
 
@@ -26,7 +29,8 @@ import math
 import torch
 import torch.nn.functional as F
 
-MODES = ("sdpa", "math", "triton-spatial", "triton-math", "triton", "cuda", "packed")
+MODES = ("sdpa", "math", "math-spatial", "triton-spatial", "triton-math", "triton", "cuda",
+         "packed", "packed-math")
 
 
 def math_attention(q, k, v, bias=None, dropout_p: float = 0.0):
@@ -45,6 +49,14 @@ def sdpa_attention(q, k, v, bias=None, dropout_p: float = 0.0):
     return F.scaled_dot_product_attention(q, k, v, attn_mask=bias, dropout_p=dropout_p)
 
 
+def in_fp32(kernel):
+    """Run an FP32-only attention kernel on inputs of any precision."""
+    def attention(q, k, v, bias=None, dropout_p: float = 0.0):
+        b = None if bias is None else bias.float()
+        return kernel(q.float(), k.float(), v.float(), b, dropout_p=dropout_p).to(q.dtype)
+    return attention
+
+
 def install(mode: str) -> None:
     """Patch _BiasedMHA for every instance. Call before the model is built."""
     assert mode in MODES, f"--attn must be one of {MODES}, got {mode!r}"
@@ -57,19 +69,23 @@ def install(mode: str) -> None:
     else:
         from triton_short_attn import triton_attention
 
-        temporal = {"triton-spatial": sdpa_attention, "triton-math": math_attention,
-                    "triton": triton_attention, "cuda": triton_attention,
-                    "packed": triton_attention}[mode]
-        spatial = triton_attention
-        if mode in ("cuda", "packed"):
-            from cuda_short_attn import cuda_attention as spatial
+        triton_attention = in_fp32(triton_attention)
+        temporal = {"math-spatial": sdpa_attention, "triton-spatial": sdpa_attention,
+                    "triton-math": math_attention, "triton": triton_attention,
+                    "cuda": triton_attention, "packed": triton_attention,
+                    "packed-math": math_attention}[mode]
+        spatial = math_attention if mode == "math-spatial" else triton_attention
+        if mode in ("cuda", "packed", "packed-math"):
+            from cuda_short_attn import cuda_attention
+            spatial = in_fp32(cuda_attention)
 
         def attention(q, k, v, bias, dropout_p):
             # Spatial attention is the call without a bias.
             fn = spatial if bias is None else temporal
             return fn(q, k, v, bias, dropout_p=dropout_p)
 
-    if mode == "packed":
+    packed = mode in ("packed", "packed-math")
+    if packed:
         from cuda_short_attn import cuda_attention_packed
 
     def forward(self, x, bias=None, values=None):
@@ -78,8 +94,10 @@ def install(mode: str) -> None:
         H, Hd = self.n_heads, self.head_dim
         p = self.attn_dropout if self.training else 0.0
 
-        if mode == "packed" and values is None and bias is None:
-            return self.proj_drop(self.proj(cuda_attention_packed(self.qkv(x), H, dropout_p=p)))
+        if packed and values is None and bias is None:
+            qkv = self.qkv(x)
+            out = cuda_attention_packed(qkv.float(), H, dropout_p=p).to(qkv.dtype)
+            return self.proj_drop(self.proj(out))
 
         qkv = self.qkv(x).reshape(B, L, 3, H, Hd).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
