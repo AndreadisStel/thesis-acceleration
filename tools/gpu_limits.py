@@ -21,7 +21,8 @@ import torch.utils.cpp_extension as cpp_ext
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from attn_bench import time_ms  # noqa: E402
 
-# Every repetition shifts the blocks, so an SM does not reread its own part from L1.
+# All blocks fit on the GPU at once, so each repetition sweeps the whole buffer before
+# the next one starts, and the shift keeps an SM from rereading its own part from L1.
 _READ = """
 extern "C" __global__ void read_loop(const float4* p, int n, int reps, float* out) {
     const int T = gridDim.x * blockDim.x;
@@ -45,11 +46,11 @@ def read_bandwidth() -> None:
     kernel = torch.cuda._compile_kernel(_READ, "read_loop")
     out = torch.zeros(1, device="cuda")
     print("== read: buffer size, GB/s")
+    blocks = 8 * torch.cuda.get_device_properties(0).multi_processor_count   # 1,024 threads per SM
     for kib in (512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 262144):
         n = kib * 1024 // 16
         buf = torch.zeros(n * 4, device="cuda")
         reps = 4 * 2**20 // kib   # 4 GiB in total
-        blocks = min(1024, n // 128)
         ms = time_ms(lambda: kernel(grid=(blocks, 1, 1), block=(128, 1, 1), args=[buf, n, reps, out]), 2, 5)
         print(f"  {kib / 1024:>6.1f} MiB {4 * 2**30 / ms / 1e6:>8.0f}")
 
